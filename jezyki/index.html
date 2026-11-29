@@ -221,6 +221,8 @@ dialog::backdrop { background: rgba(20,15,5,.45); }
 .mth b { display: block; font-size: 16px; }
 .mth small { color: var(--muted); }
 .dlg .danger { margin-top: 16px; color: var(--bad); font-weight: 700; font-size: 14px; text-decoration: underline; }
+#toast { position: fixed; left: 12px; right: 12px; top: max(12px, env(safe-area-inset-top)); z-index: 50; max-width: 560px; margin: 0 auto; background: var(--ink); color: var(--bg); border-radius: 14px; padding: 12px 14px; font-size: 15px; box-shadow: 0 12px 30px -10px rgba(0,0,0,.5); transform: translateY(-140%); opacity: 0; transition: transform .3s, opacity .3s; pointer-events: none; }
+#toast.show { transform: none; opacity: 1; }
 @media (prefers-reduced-motion: reduce) { *, .card { transition: none !important; animation: none !important; } }
 @media (min-width: 700px) { .q { font-size: 28px; } .big .tg { font-size: 38px; } }
 </style>
@@ -271,6 +273,7 @@ dialog::backdrop { background: rgba(20,15,5,.45); }
       <div><span class="e">⏸️</span><span><b>Fiszki i test w każdej chwili</b><small>Przyciski „Poćwicz z fiszkami” i „Rozwiąż test” działają zawsze – także w środku lekcji. Lekcja czeka, aż wrócisz.</small></span></div>
       <div><span class="e">🔥</span><span><b>Krótko, ale codziennie</b><small>Dzienny cel i seria dni: kilka minut dziennie działa lepiej niż godzina raz w tygodniu.</small></span></div>
     </div>
+    <p style="margin:14px 0 0;font-size:14px;color:var(--muted)">🔊 <b>Brak dźwięku na iPhonie?</b> Wyłącz tryb cichy przełącznikiem z boku telefonu i podgłośnij. Głosy lektora pochodzą z systemu – można je pobrać w Ustawienia → Dostępność → Treść mówiona → Głosy.</p>
     <button class="danger" id="resetBtn" type="button">Wyzeruj postęp w tym języku</button>
     <div style="margin-top:14px"><button class="btn" type="button" id="infoClose">Rozumiem</button></div>
   </div>
@@ -431,17 +434,51 @@ const TTS = "speechSynthesis" in window ? window.speechSynthesis : null;
 let voices = [];
 const loadVoices = () => { voices = TTS ? TTS.getVoices() : []; };
 if (TTS) { loadVoices(); TTS.addEventListener && TTS.addEventListener("voiceschanged", loadVoices); }
-const voiceFor = lang => { const code = LANGS[lang].tts.toLowerCase(), base = code.slice(0, 2); const v = voices.filter(v => v.lang.replace("_", "-").toLowerCase().startsWith(base)); return v.find(v => v.lang.replace("_", "-").toLowerCase() === code && /enhanced|premium|natural|google/i.test(v.name)) || v.find(v => v.lang.replace("_", "-").toLowerCase() === code) || v[0] || null; };
+const vlang = v => v.lang.replace("_", "-").toLowerCase();
+// Prefer the system default / installed voice: on iOS "Enhanced"/"Premium" voices may be listed but not downloaded → silence.
+const voiceFor = lang => { const code = LANGS[lang].tts.toLowerCase(), base = code.slice(0, 2); const v = voices.filter(v => vlang(v).startsWith(base)); const ok = v.filter(x => !/enhanced|premium|siri/i.test(x.name)); return ok.find(x => vlang(x) === code && x.localService !== false) || ok.find(x => vlang(x) === code) || ok[0] || v[0] || null; };
 const canListen = lang => !!(TTS && voiceFor(lang));
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let ttsUnlocked = false, curUtt = null, ttsFails = 0, ttsTimer = 0;
+// iOS: let audio play even with the ring/silent switch on (Safari 17+), and unlock audio + speech on the first touch.
+try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+function unlockAudio() {
+  if (ttsUnlocked) return; ttsUnlocked = true;
+  try { const a = new Audio(SILENT); a.playsInline = true; a.play().catch(() => {}); } catch (e) {}
+  if (TTS) try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; TTS.speak(u); } catch (e) {}
+  loadVoices();
+}
+["touchend", "click", "keydown"].forEach(ev => document.addEventListener(ev, unlockAudio, { capture: true, passive: true }));
+function toast(msg) {
+  let t = document.getElementById("toast");
+  if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
+  t.innerHTML = msg; t.className = "show"; clearTimeout(t._h); t._h = setTimeout(() => t.className = "", 6500);
+}
 function speak(text, lang = S.lang, slow = false) {
-  if (!TTS) return;
+  if (!TTS) { toast("Ta przeglądarka nie obsługuje odczytu na głos."); return; }
   try {
-    TTS.cancel();
+    unlockAudio();
+    if (TTS.speaking || TTS.pending) TTS.cancel();
+    TTS.resume(); // iOS sometimes leaves the synth paused
+    if (!voices.length) loadVoices();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = LANGS[lang].tts; const v = voiceFor(lang); if (v) u.voice = v;
-    u.rate = slow ? 0.6 : 0.92;
+    u.rate = slow ? 0.6 : 0.92; u.volume = 1;
+    curUtt = u; // keep a reference: iOS/Chrome drop garbage-collected utterances silently
+    let started = false;
+    u.onstart = () => { started = true; ttsFails = 0; };
+    u.onerror = e => { if (e.error !== "interrupted" && e.error !== "canceled") hint(); };
+    clearTimeout(ttsTimer);
+    ttsTimer = setTimeout(() => { if (!started && curUtt === u) hint(); }, 2500);
     TTS.speak(u);
-  } catch (e) {}
+  } catch (e) { hint(); }
+  function hint() {
+    if (++ttsFails > 1 && ttsFails % 3 !== 2) return;
+    toast(IOS
+      ? "🔇 Nie słychać lektora? Wyłącz <b>tryb cichy</b> (przełącznik z boku iPhone’a) i podgłośnij. Jeśli dalej cisza: Ustawienia → Dostępność → Treść mówiona → Głosy → <b>" + esc(LANGS[lang].name) + "</b> – pobierz dowolny głos."
+      : "🔇 Nie słychać lektora? Sprawdź głośność i czy w systemie jest zainstalowany głos dla języka: " + esc(LANGS[lang].name) + ".");
+  }
 }
 const sayBtn = (text, cls = "") => TTS ? `<button type="button" class="say ${cls}" data-say="${esc(text)}" aria-label="Odsłuchaj">🔊</button>` : "";
 const slowBtn = text => TTS ? `<button type="button" class="say" data-say="${esc(text)}" data-slow="1" aria-label="Odsłuchaj wolniej">🐢 wolniej</button>` : "";
