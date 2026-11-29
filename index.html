@@ -43,6 +43,7 @@ header { display: flex; justify-content: space-between; align-items: center; }
 .status { font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: .08em; text-transform: uppercase; }
 .status.on { color: var(--green); }
 .hdr-r { display: flex; align-items: center; gap: 10px; }
+.db { font-family: var(--mono); font-size: 10px; color: var(--dim); min-width: 5ch; text-align: right; font-variant-numeric: tabular-nums; }
 .lvl { width: 56px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 .lvl i { display: block; height: 100%; width: 0; background: var(--green); transition: width .08s; }
 
@@ -98,8 +99,9 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 </head>
 <body>
 <header>
-  <div class="brand">STROIK <span style="opacity:.5">v2</span></div>
+  <div class="brand">STROIK <span style="opacity:.5">v3</span></div>
   <div class="hdr-r">
+    <div class="db" id="db"></div>
     <div class="lvl" aria-hidden="true"><i id="lvl"></i></div>
     <div class="status" id="status">mikrofon wył.</div>
   </div>
@@ -191,7 +193,7 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
   });
 
   // ---------- pitch detection (McLeod Pitch Method on 2x-decimated signal) ----------
-  let ctx, analyser, buf, dec, nsdf, sr2, micStream, level = 0;
+  let ctx, analyser, buf, dec, nsdf, sr2, micStream, level = 0, noiseFloor = 0.0003, gate = 0.0003;
   const W = 1024;          // correlation window (decimated samples)
   const MIN_F = 38, MAX_F = 1400;
 
@@ -205,7 +207,11 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     for (let i = 0; i < dec.length; i++) { dec[i] -= mean; rms += dec[i] * dec[i]; }
     rms = Math.sqrt(rms / dec.length);
     level = rms;
-    if (rms < 0.0015) return null;
+    // adaptive gate: follow the room's noise floor (fast down, slow up)
+    // only steady background (close to the floor) may raise it; played notes never do
+    if (rms < noiseFloor) noiseFloor = rms; else if (rms < noiseFloor * 3) noiseFloor += (rms - noiseFloor) * 0.01;
+    gate = Math.max(0.00006, noiseFloor * 2.2);
+    if (rms < gate) return null;
 
     const maxLag = Math.min(Math.floor(sr2 / MIN_F), dec.length - W - 1);
     const minLag = Math.max(2, Math.floor(sr2 / MAX_F));
@@ -251,9 +257,11 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
   function process(now) {
     const r = detect();
-    const pct = Math.min(100, Math.round(Math.sqrt(level / 0.2) * 100));
+    const db = level > 0 ? 20 * Math.log10(level) : -120;
+    const pct = Math.max(0, Math.min(100, Math.round((db + 80) / 70 * 100)));   // -80..-10 dBFS
     $("lvl").style.width = pct + "%";
-    $("status").textContent = r ? "nasłuch" : (level < 0.0015 ? "cisza" : "szum");
+    $("db").textContent = Math.round(Math.max(-99, db)) + " dB";
+    $("status").textContent = r ? "nasłuch" : (level < gate ? "cisza" : "szum");
     if (!r) {
       if (now - lastGood > 1500) { display.active = false; display.midi = null; hist.length = 0; shownMidi = null; }
       else display.active = false;
