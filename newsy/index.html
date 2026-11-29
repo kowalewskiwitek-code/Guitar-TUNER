@@ -281,6 +281,11 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
     <div class="card">
       <h3>Czytnik bez reklam</h3>
       <label style="display:flex;gap:10px;align-items:center;font-size:15px"><input type="checkbox" id="readerOn" style="width:20px;height:20px"> Otwieraj artykuły w czytniku Prasówki</label>
+      <label class="field" for="readerWait">Gdy artykuł nie jest jeszcze gotowy (bez ⚡)</label>
+      <select class="inp" id="readerWait">
+        <option value="fast">Otwórz od razu oryginał — bez czekania</option>
+        <option value="wait">Poczekaj na czytnik</option>
+      </select>
       <p style="font-size:13px;color:var(--dim)">Czytnik pobiera artykuł i pokazuje sam tekst i zdjęcia — bez reklam, wyskakujących okienek i banerów o ciasteczkach. Artykuły płatne pokażą tylko początek; wtedy stuknij „Oryginał ↗”. Strony pobierane są przez te same publiczne pośredniki co kanały, więc widzą one adres czytanego artykułu.</p>
     </div>
 
@@ -611,7 +616,9 @@ $("list").addEventListener("click", e => {
   if (a) {
     const it = shown[a.dataset.open];
     markRead(it);
-    if (S.reader !== false && readerable(it)) { e.preventDefault(); openReader(it); }
+    // Gotowy (⚡) → czytnik od razu; niegotowy → od razu oryginał (chyba że w ustawieniach wybrano czekanie na czytnik).
+    if (S.reader !== false && readerable(it) && (readySet.has(it.link) || S.readerWait === "wait")) { e.preventDefault(); openReader(it); }
+    else if (S.reader !== false) setTimeout(prefetchArticles, 1000);
     setTimeout(renderNews, 400);
   }
 });
@@ -660,12 +667,14 @@ function renderGuide() {
   if (document.activeElement !== $("xBridge")) $("xBridge").value = S.xBridge;
   $("proxy").value = S.proxy;
   $("readerOn").checked = S.reader !== false;
+  $("readerWait").value = S.readerWait === "wait" ? "wait" : "fast";
 }
 $("times").addEventListener("change", e => { const i = e.target.dataset.ti; if (i == null || !e.target.value) return; S.times[i] = e.target.value; save(); renderEdition(); renderGuide(); });
 $("perSrc").addEventListener("change", e => { S.perSource = +e.target.value; save(); renderNews(); renderGuide(); });
 $("xBridge").addEventListener("change", e => { S.xBridge = e.target.value.trim(); save(); renderGuide(); renderSources(); refresh(); });
 $("proxy").addEventListener("change", e => { S.proxy = e.target.value; save(); });
 $("readerOn").addEventListener("change", e => { S.reader = e.target.checked; save(); renderNews(); if (S.reader) prefetchArticles(); });
+$("readerWait").addEventListener("change", e => { S.readerWait = e.target.value; save(); });
 $("copyList").addEventListener("click", () => copy($("feedList").value, "Skopiowano listę — wklej ją w akcji „Tekst”"));
 $("reset").addEventListener("click", () => { if (!confirm("Przywrócić domyślny zestaw źródeł?")) return; S.sources = DEFAULT_SOURCES.map(fromSpec); save(); renderSources(); refresh(); });
 
