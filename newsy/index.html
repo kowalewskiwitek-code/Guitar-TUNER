@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Prasówka</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Prasówka">
+<meta name="theme-color" content="#f7f3ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+/* Layout: masthead (edition + actions) → tab content (news / sources / shortcut guide) → bottom tab bar; "Dodaj treści" is a bottom sheet. */
+:root {
+  --bg: #f7f3ea; --paper: #fffdf8; --ink: #1c1b19; --dim: #6d675d; --faint: #a59e91;
+  --line: #e4ddcf; --accent: #b3261e; --accent-ink: #fff; --chip: #efe8da; --ok: #2f7d4a; --warn: #b26a00;
+  --serif: "New York", ui-serif, "Iowan Old Style", Georgia, serif;
+  --sans: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #141311; --paper: #1d1b18; --ink: #ece7dd; --dim: #a39c8f; --faint: #6f695f;
+    --line: #2e2b26; --accent: #e5554a; --chip: #2a2723; --ok: #5cc07c; --warn: #e0a040; color-scheme: dark; }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); }
+body { padding: env(safe-area-inset-top) 0 calc(64px + env(safe-area-inset-bottom)); min-height: 100vh; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+a { color: inherit; }
+.wrap { max-width: 680px; margin: 0 auto; padding: 0 16px; }
+
+/* masthead */
+header.mast { padding: 14px 0 10px; border-bottom: 3px double var(--ink); margin-bottom: 4px; }
+.mast-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.brand { font-family: var(--serif); font-weight: 700; font-size: 34px; letter-spacing: -0.5px; margin: 0; }
+.edition { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; text-align: right; }
+.edition b { color: var(--accent); font-weight: 700; }
+.mast-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: var(--chip); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); }
+.btn:active { transform: scale(.97); }
+.btn svg { width: 16px; height: 16px; }
+.status { font-size: 12px; color: var(--dim); margin: 8px 0 0; min-height: 16px; }
+
+/* filters */
+.chips { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 6px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--line); font-size: 13px; background: var(--paper); white-space: nowrap; }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* news list */
+.list { list-style: none; margin: 0; padding: 0; }
+.item { border-bottom: 1px solid var(--line); }
+.item a { display: flex; gap: 12px; padding: 14px 0; text-decoration: none; }
+.item .txt { flex: 1; min-width: 0; }
+.item .meta { font-size: 11.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.item .src { color: var(--accent); font-weight: 700; }
+.item .new { background: var(--accent); color: var(--accent-ink); border-radius: 4px; padding: 1px 5px; font-size: 10px; }
+.item h3 { font-family: var(--serif); font-size: 18.5px; line-height: 1.25; margin: 4px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.item p { font-size: 14px; line-height: 1.4; color: var(--dim); margin: 5px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.item img { width: 84px; height: 84px; object-fit: cover; border-radius: 8px; flex: none; background: var(--chip); }
+.item:first-child h3 { font-size: 23px; }
+.empty { text-align: center; color: var(--dim); padding: 40px 10px; font-size: 15px; line-height: 1.5; }
+
+.xbox { margin: 18px 0 8px; padding: 14px; border-radius: 14px; background: var(--paper); border: 1px solid var(--line); }
+.xbox h4 { margin: 0 0 4px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
+.xbox .hint { font-size: 12.5px; color: var(--dim); margin: 0 0 10px; line-height: 1.4; }
+.xbox .chips { padding: 0; flex-wrap: wrap; }
+
+/* sources */
+h2.sec { font-family: var(--serif); font-size: 24px; margin: 18px 0 6px; }
+.srow { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.srow .badge { flex: none; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--chip); }
+.srow .badge.x { background: var(--ink); color: var(--bg); }
+.srow .info { flex: 1; min-width: 0; }
+.srow .nm { font-weight: 600; font-size: 15px; }
+.srow .u, .sug .u { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srow .st { font-size: 11.5px; margin-top: 2px; }
+.st.ok { color: var(--ok); } .st.err { color: var(--warn); }
+.icon-btn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--dim); }
+.icon-btn svg { width: 18px; height: 18px; }
+.switch { position: relative; width: 46px; height: 28px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+.switch span { position: absolute; inset: 0; background: var(--line); border-radius: 999px; transition: .2s; }
+.switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: .2s; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.switch input:checked + span { background: var(--ok); }
+.switch input:checked + span::after { transform: translateX(18px); }
+
+/* guide / settings */
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 12px 0; }
+.card h3 { margin: 0 0 8px; font-size: 16px; }
+.card p, .card li { font-size: 14.5px; line-height: 1.5; }
+.card ol { padding-left: 20px; margin: 6px 0; }
+.card li { margin: 5px 0; }
+.card code, .pill { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; background: var(--chip); padding: 1px 6px; border-radius: 5px; }
+.act { font-weight: 700; }
+textarea.copybox { width: 100%; min-height: 120px; font: 12px/1.45 ui-monospace, Menlo, monospace; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); resize: vertical; }
+label.field { display: block; font-size: 13px; color: var(--dim); margin: 10px 0 4px; }
+input.inp, select.inp { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 16px; }
+.times { display: flex; gap: 6px; flex-wrap: wrap; }
+.times input { width: 92px; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 16px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+/* tab bar */
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--line); display: flex; padding-bottom: env(safe-area-inset-bottom); z-index: 10; }
+nav.tabs button { flex: 1; padding: 8px 0 7px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; color: var(--faint); }
+nav.tabs button svg { width: 24px; height: 24px; }
+nav.tabs button[aria-selected="true"] { color: var(--accent); }
+
+/* sheet */
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 20; }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; top: max(40px, env(safe-area-inset-top)); background: var(--bg); border-radius: 18px 18px 0 0; z-index: 21; display: flex; flex-direction: column; max-width: 680px; margin: 0 auto; box-shadow: 0 -8px 30px rgba(0,0,0,.2); }
+.sheet-head { padding: 14px 16px 8px; display: flex; align-items: center; justify-content: space-between; }
+.sheet-head h2 { margin: 0; font-family: var(--serif); font-size: 22px; }
+.sheet .search { padding: 0 16px 8px; }
+.sheet .results { flex: 1; overflow-y: auto; padding: 0 16px calc(20px + env(safe-area-inset-bottom)); }
+.grp { font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 14px 0 2px; }
+.sug { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.sug .info { flex: 1; min-width: 0; }
+.sug mark { background: none; color: var(--accent); font-weight: 700; }
+.addbtn { text-decoration: none; padding: 7px 12px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 700; flex: none; }
+.addbtn[disabled] { background: var(--chip); color: var(--dim); }
+.peek { font-size: 12.5px; color: var(--dim); text-decoration: underline; flex: none; }
+
+.toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; z-index: 30; max-width: calc(100% - 32px); text-align: center; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin svg { animation: spin 1s linear infinite; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="mast">
+    <div class="mast-top">
+      <h1 class="brand">Prasówka</h1>
+      <div class="edition" id="edition"></div>
+    </div>
+    <div class="mast-actions">
+      <button class="btn primary" id="addOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Dodaj treści</button>
+      <button class="btn" id="refresh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>Odśwież</button>
+      <button class="btn" id="speak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg><span>Odczytaj</span></button>
+    </div>
+    <p class="status" id="status"></p>
+  </header>
+
+  <!-- NEWSY -->
+  <section id="tab-news">
+    <div class="chips" id="filters"></div>
+    <ul class="list" id="list"></ul>
+    <div class="xbox" id="xbox" hidden>
+      <h4>Na X</h4>
+      <p class="hint" id="xhint"></p>
+      <div class="chips" id="xlinks"></div>
+    </div>
+  </section>
+
+  <!-- ŹRÓDŁA -->
+  <section id="tab-sources" hidden>
+    <h2 class="sec">Twoje źródła</h2>
+    <div id="srcList"></div>
+    <div class="row"><button class="btn primary" id="addOpen2">+ Dodaj treści</button><button class="btn" id="shareSrc">Wyślij zestaw znajomemu</button></div>
+  </section>
+
+  <!-- SKRÓTY / USTAWIENIA -->
+  <section id="tab-guide" hidden>
+    <h2 class="sec">Powiadomienia o 07:00, 12:00, 17:00, 19:30</h2>
+    <div class="card">
+      <p style="margin-top:0">iPhone nie pozwala stronie internetowej samej budzić się o konkretnej godzinie — robi to aplikacja <b>Skróty</b>. Skrót sam pobiera Twoje kanały RSS, pokazuje powiadomienie na <b>zablokowanym ekranie</b> i (opcjonalnie) czyta nagłówki na głos. Konfiguracja zajmuje ok. 5 minut, raz.</p>
+    </div>
+
+    <div class="card">
+      <h3>Krok 1 · Skopiuj listę kanałów</h3>
+      <p style="margin-top:0">To są adresy wszystkich włączonych źródeł RSS<span id="xInList"></span>. Po każdej zmianie źródeł skopiuj listę ponownie i podmień ją w skrócie.</p>
+      <textarea class="copybox" id="feedList" readonly></textarea>
+      <div class="row"><button class="btn primary" id="copyList">Kopiuj listę</button></div>
+    </div>
+
+    <div class="card">
+      <h3>Krok 2 · Zbuduj skrót „Prasówka”</h3>
+      <p style="margin-top:0">Otwórz <b>Skróty</b> → kartę <b>Skróty</b> → <b>+</b>. Nazwij go <b>Prasówka</b> i dodaj kolejno akcje (wyszukuj je w polu „Szukaj akcji”):</p>
+      <ol>
+        <li><span class="act">Tekst</span> — wklej skopiowaną listę.</li>
+        <li><span class="act">Podziel tekst</span> — wejście: <i>Tekst</i>, separator: <b>Nowe wiersze</b>.</li>
+        <li><span class="act">Powtórz z każdym</span> — wejście: <i>Podzielony tekst</i>.</li>
+        <li>W środku pętli: <span class="act">Pobierz elementy z kanału RSS</span> — adres: <i>Powtarzany element</i>, liczba elementów: <b><span id="perSrcTxt">2</span></b>.</li>
+        <li>W środku pętli: <span class="act">Dodaj do zmiennej</span> — stuknij wejście, wybierz <i>Elementy z kanału RSS</i>, a potem ponownie stuknij i wybierz właściwość <b>Tytuł</b>. Nazwa zmiennej: <b>Nagłówki</b>.</li>
+        <li>Za pętlą (<i>Koniec powtarzania</i>): <span class="act">Połącz tekst</span> — wejście: <i>Nagłówki</i>, separator: <b>Nowe wiersze</b>.</li>
+        <li><span class="act">Pokaż powiadomienie</span> — tytuł: <b>Prasówka</b>, treść: <i>Połączony tekst</i>.</li>
+        <li><i>(opcjonalnie)</i> <span class="act">Mów tekst</span> — wejście: <i>Połączony tekst</i>, język: polski. To jest „odczytywanie” newsów na głos.</li>
+      </ol>
+      <p>Stuknij ▶ na dole, żeby przetestować. Za pierwszym razem iOS zapyta o dostęp do każdej domeny — wybierz <b>Zawsze zezwalaj</b>.</p>
+    </div>
+
+    <div class="card">
+      <h3>Krok 3 · Automatyzacje o stałych porach</h3>
+      <ol>
+        <li>Skróty → karta <b>Automatyzacja</b> → <b>+</b> (lub „Nowa automatyzacja”).</li>
+        <li><b>Pora dnia</b> → ustaw <b id="t0">07:00</b>, <b>Codziennie</b>.</li>
+        <li>Zaznacz <b>Uruchom natychmiast</b> (bez pytania) → Dalej → wybierz skrót <b>Prasówka</b>.</li>
+        <li>Powtórz dla: <b id="tRest">12:00, 17:00, 19:30</b>.</li>
+      </ol>
+      <p>Upewnij się, że <b>Ustawienia → Powiadomienia → Skróty</b> mają włączone <b>Ekran blokady</b> i <b>Banery</b>. Wtedy na iPhonie 15 newsy pojawią się jako powiadomienie także przy zablokowanym ekranie.</p>
+    </div>
+
+    <div class="card">
+      <h3>Godziny wydań</h3>
+      <p style="margin-top:0">Aplikacja dzieli newsy na „wydania” według tych godzin (zmień je też w automatyzacjach).</p>
+      <div class="times" id="times"></div>
+      <label class="field" for="perSrc">Ile newsów z każdego źródła</label>
+      <select class="inp" id="perSrc"><option>2</option><option>3</option><option>5</option><option>8</option><option>10</option></select>
+    </div>
+
+    <div class="card">
+      <h3>Konta z X</h3>
+      <p style="margin-top:0">X (Twitter) nie udostępnia już darmowego RSS, a jego API jest płatne. Dlatego domyślnie konta z X pokazują się jako skróty, które otwierają profil w aplikacji X. Jeśli masz dostęp do „mostka” RSS (np. własna instancja <b>RSSHub</b> albo <b>Nitter</b>), wpisz jego adres z <code>{handle}</code> — wtedy wpisy z X trafią do listy newsów i do skrótu.</p>
+      <label class="field" for="xBridge">Adres mostka RSS dla X</label>
+      <input class="inp" id="xBridge" placeholder="np. https://twoj-rsshub.example/twitter/user/{handle}" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+
+    <div class="card">
+      <h3>Udostępnij przyjacielowi</h3>
+      <ol>
+        <li><b>Aplikacja:</b> wyślij link poniżej. Przyjaciel otwiera go w Safari → <b>Udostępnij</b> → <b>Do ekranu początkowego</b>.</li>
+        <li><b>Twoje źródła:</b> przycisk „Wyślij zestaw” tworzy link, który po otwarciu wczytuje Twój zestaw kanałów.</li>
+        <li><b>Skrót:</b> w Skrótach przytrzymaj „Prasówka” → <b>Udostępnij</b> → <b>Kopiuj łącze iCloud</b>. Automatyzacje (godziny) przyjaciel ustawia sam — Krok 3.</li>
+      </ol>
+      <div class="row"><button class="btn primary" id="shareApp">Udostępnij aplikację</button><button class="btn" id="shareSrc2">Wyślij zestaw źródeł</button></div>
+    </div>
+
+    <div class="card">
+      <h3>Zaawansowane</h3>
+      <label class="field" for="proxy">Sposób pobierania kanałów w aplikacji</label>
+      <select class="inp" id="proxy">
+        <option value="auto">Automatycznie (bezpośrednio, potem publiczne pośredniki)</option>
+        <option value="direct">Tylko bezpośrednio</option>
+      </select>
+      <p style="font-size:13px;color:var(--dim)">Wiele portali blokuje odczyt RSS ze stron WWW, więc aplikacja w razie potrzeby korzysta z publicznych pośredników (allorigins, corsproxy, codetabs). Skrót iOS pobiera kanały bezpośrednio i ich nie potrzebuje.</p>
+      <div class="row"><button class="btn" id="reset">Przywróć domyślne źródła</button></div>
+    </div>
+  </section>
+</div>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="news" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2"/><path d="M8 9h5M8 13h5M8 16h3"/></svg>Newsy</button>
+  <button role="tab" data-tab="sources" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19a1 1 0 1 0 0-.01"/><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/></svg>Źródła</button>
+  <button role="tab" data-tab="guide" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Powiadomienia</button>
+</nav>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="sheet-head"><h2 id="sheetTitle">Dodaj treści</h2><button class="btn" id="addClose">Gotowe</button></div>
+  <div class="search"><input class="inp" id="q" type="search" placeholder="Wpisz np. „oko”, „tvn”, „kultura”, @konto lub adres RSS" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div>
+  <div class="results" id="results"></div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="sources.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const KEY = "prasowka.v1";
+const DEFAULT_TIMES = ["07:00", "12:00", "17:00", "19:30"];
+
+/* ---------- state ---------- */
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} }
+const norm = s => (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "#";
+
+function fromSpec(spec) {
+  if (spec.startsWith("@")) {
+    const h = spec.slice(1);
+    const c = CATALOG.find(c => c.type === "x" && c.handle.toLowerCase() === h.toLowerCase());
+    return { type: "x", handle: c ? c.handle : h, name: c ? c.name : "@" + h, on: true };
+  }
+  const c = CATALOG.find(c => c.type === "rss" && c.url === spec);
+  return { type: "rss", url: spec, name: c ? c.name : hostName(spec), on: true };
+}
+function hostName(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } }
+const srcKey = s => s.type === "x" ? "x:" + s.handle.toLowerCase() : "rss:" + s.url;
+
+let S = load() || { sources: DEFAULT_SOURCES.map(fromSpec), times: DEFAULT_TIMES.slice(), perSource: 3, xBridge: "", proxy: "auto", cache: [], status: {}, lastVisit: 0, fetchedAt: 0 };
+S.status ||= {}; S.cache ||= []; S.times ||= DEFAULT_TIMES.slice();
+let filter = "all";
+let prevVisit = S.lastVisit || 0;
+
+/* ---------- editions ---------- */
+function slotDate(t, base) { const [h, m] = t.split(":").map(Number); const d = new Date(base); d.setHours(h, m, 0, 0); return d; }
+function currentEdition(now = new Date()) {
+  const times = [...S.times].sort();
+  let cur = null;
+  for (const t of times) { const d = slotDate(t, now); if (d <= now) cur = d; }
+  if (!cur) { const y = new Date(now); y.setDate(y.getDate() - 1); cur = slotDate(times[times.length - 1], y); }
+  let next = null;
+  for (const t of times) { const d = slotDate(t, now); if (d > now) { next = d; break; } }
+  if (!next) { const tm = new Date(now); tm.setDate(tm.getDate() + 1); next = slotDate(times[0], tm); }
+  return { cur, next };
+}
+const hhmm = d => d.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
+function renderEdition() {
+  const { cur, next } = currentEdition();
+  const day = new Date().toLocaleDateString("pl-PL", { weekday: "long", day: "numeric", month: "long" });
+  $("edition").innerHTML = `Wydanie <b>${hhmm(cur)}</b><br>${esc(day)}<br>następne ${hhmm(next)}`;
+}
+
+/* ---------- fetching ---------- */
+const PROXIES = [
+  u => u,
+  u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),
+  u => "https://corsproxy.io/?url=" + encodeURIComponent(u),
+  u => "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(u)
+];
+let goodProxy = 0;
+function decode(buf, ctype) {
+  const head = new TextDecoder("latin1").decode(buf.slice(0, 300));
+  let enc = (head.match(/encoding=["']([\w-]+)["']/i) || [])[1] || (ctype.match(/charset=([\w-]+)/i) || [])[1] || "utf-8";
+  try { return new TextDecoder(enc.toLowerCase()).decode(buf); } catch { return new TextDecoder("utf-8").decode(buf); }
+}
+async function fetchFeedText(url) {
+  const order = S.proxy === "direct" ? [0] : [goodProxy, ...PROXIES.keys()].filter((v, i, a) => a.indexOf(v) === i);
+  let lastErr;
+  for (const i of order) {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const r = await fetch(PROXIES[i](url), { signal: ctl.signal, cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const text = decode(await r.arrayBuffer(), r.headers.get("content-type") || "");
+      if (!/<(rss|feed|rdf:RDF|channel)[\s>]/i.test(text)) throw new Error("to nie jest kanał RSS");
+      goodProxy = i; return text;
+    } catch (e) { lastErr = e; } finally { clearTimeout(tm); }
+  }
+  throw lastErr || new Error("błąd");
+}
+function parseXml(text) {
+  const p = new DOMParser();
+  let doc = p.parseFromString(text, "text/xml");
+  if (doc.querySelector("parsererror")) {
+    const fixed = text.replace(/&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);)/gi, "&amp;");
+    doc = p.parseFromString(fixed, "text/xml");
+    if (doc.querySelector("parsererror")) throw new Error("nieczytelny kanał");
+  }
+  return doc;
+}
+const child = (el, names) => { for (const n of names) { const e = el.getElementsByTagNameNS("*", n)[0] || el.getElementsByTagName(n)[0]; if (e && e.textContent.trim()) return e; } return null; };
+function stripHtml(h) { const d = new DOMParser().parseFromString(h || "", "text/html"); return { text: (d.body.textContent || "").replace(/\s+/g, " ").trim(), img: d.querySelector("img")?.getAttribute("src") || "" }; }
+function parseFeed(text, src) {
+  const doc = parseXml(text);
+  const nodes = [...doc.getElementsByTagName("item"), ...doc.getElementsByTagName("entry")];
+  return nodes.slice(0, 30).map(n => {
+    const title = stripHtml(child(n, ["title"])?.textContent || "").text;
+    let link = "";
+    const linkEls = n.getElementsByTagName("link");
+    for (const l of linkEls) { const href = l.getAttribute("href"); if (href && (!l.getAttribute("rel") || l.getAttribute("rel") === "alternate")) { link = href; break; } if (!href && l.textContent.trim()) { link = l.textContent.trim(); break; } }
+    if (!link) link = child(n, ["guid", "id"])?.textContent.trim() || "";
+    const dateStr = child(n, ["pubDate", "published", "updated", "date"])?.textContent || "";
+    const t = Date.parse(dateStr) || 0;
+    const descEl = child(n, ["description", "summary", "encoded", "content"]);
+    const d = stripHtml(descEl?.textContent || "");
+    let img = "";
+    const enc = [...n.getElementsByTagName("enclosure")].find(e => /^image/.test(e.getAttribute("type") || "image"));
+    img = enc?.getAttribute("url") || "";
+    if (!img) { const m = n.getElementsByTagNameNS("*", "thumbnail")[0] || n.getElementsByTagNameNS("*", "content")[0]; img = m?.getAttribute("url") || ""; }
+    if (!img) img = d.img;
+    return { title, link: link.trim(), t, desc: d.text.slice(0, 260), img: /^https?:/.test(img) ? img : "", src: srcKey(src), srcName: src.name };
+  }).filter(i => i.title);
+}
+function feedUrlFor(s) { return s.type === "rss" ? s.url : (S.xBridge.includes("{handle}") ? S.xBridge.replace("{handle}", encodeURIComponent(s.handle)) : null); }
+
+let loading = false;
+async function refresh() {
+  if (loading) return; loading = true;
+  $("refresh").classList.add("spin");
+  const list = S.sources.filter(s => s.on && feedUrlFor(s));
+  let done = 0, okCount = 0;
+  const results = [];
+  const setStat = () => $("status").textContent = `Pobieram… ${done}/${list.length}`;
+  setStat();
+  const queue = list.slice();
+  async function worker() {
+    while (queue.length) {
+      const s = queue.shift();
+      try {
+        const items = parseFeed(await fetchFeedText(feedUrlFor(s)), s);
+        items.slice(0, Math.max(S.perSource, 8)).forEach(i => results.push(i));
+        S.status[srcKey(s)] = { ok: true, n: items.length, at: Date.now() }; okCount++;
+      } catch (e) { S.status[srcKey(s)] = { ok: false, err: String(e.message || e), at: Date.now() }; }
+      done++; setStat();
+    }
+  }
+  await Promise.all([1, 2, 3, 4].map(worker));
+  if (results.length) { S.cache = results; S.fetchedAt = Date.now(); }
+  save(); loading = false;
+  $("refresh").classList.remove("spin");
+  $("status").textContent = list.length ? `Zaktualizowano ${hhmm(new Date())} · ${okCount}/${list.length} źródeł OK` : "Brak włączonych źródeł RSS.";
+  renderNews(); renderSources();
+}
+
+/* ---------- render: news ---------- */
+function ago(t) {
+  if (!t) return "";
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return "teraz"; if (m < 60) return m + " min temu";
+  const h = Math.round(m / 60); if (h < 24) return h + " godz. temu";
+  return new Date(t).toLocaleDateString("pl-PL", { day: "numeric", month: "short" });
+}
+function visibleItems() {
+  const on = new Set(S.sources.filter(s => s.on).map(srcKey));
+  const seen = new Set();
+  let items = S.cache.filter(i => on.has(i.src) && (filter === "all" || i.src === filter));
+  items = items.filter(i => { const k = norm(i.title); if (seen.has(k)) return false; seen.add(k); return true; });
+  // limit per source for the edition view
+  const per = {};
+  items.sort((a, b) => b.t - a.t);
+  return items.filter(i => filter !== "all" || ((per[i.src] = (per[i.src] || 0) + 1) <= S.perSource));
+}
+function renderNews() {
+  const withItems = S.sources.filter(s => s.on && S.cache.some(i => i.src === srcKey(s)));
+  if (filter !== "all" && !withItems.some(s => srcKey(s) === filter)) filter = "all";
+  $("filters").innerHTML = [`<button class="chip" data-f="all" aria-pressed="${filter === "all"}">Wszystko</button>`]
+    .concat(withItems.map(s => `<button class="chip" data-f="${esc(srcKey(s))}" aria-pressed="${filter === srcKey(s)}">${esc(s.name)}</button>`)).join("");
+  const items = visibleItems();
+  $("list").innerHTML = items.length ? items.map(i => `
+    <li class="item"><a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener">
+      <div class="txt">
+        <div class="meta"><span class="src">${esc(i.srcName)}</span><span>${esc(ago(i.t))}</span>${i.t > prevVisit && prevVisit ? '<span class="new">NOWE</span>' : ""}</div>
+        <h3>${esc(i.title)}</h3>${i.desc ? `<p>${esc(i.desc)}</p>` : ""}
+      </div>${i.img ? `<img src="${esc(i.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
+    </a></li>`).join("")
+    : `<li class="empty">${loading ? "Pobieram newsy…" : S.sources.some(s => s.on) ? "Brak newsów. Stuknij „Odśwież”." : "Nie masz jeszcze źródeł.<br>Stuknij „Dodaj treści”."}</li>`;
+  const xs = S.sources.filter(s => s.on && s.type === "x");
+  $("xbox").hidden = !xs.length;
+  $("xhint").textContent = S.xBridge.includes("{handle}") ? "Wpisy z tych kont są w liście powyżej. Stuknij, by otworzyć profil w aplikacji X." : "Stuknij konto, aby otworzyć je w aplikacji X. (Żeby wpisy z X trafiały do listy i powiadomień, ustaw mostek RSS w zakładce Powiadomienia.)";
+  $("xlinks").innerHTML = xs.map(s => `<a class="chip" href="https://x.com/${encodeURIComponent(s.handle)}" target="_blank" rel="noopener">𝕏 @${esc(s.handle)}</a>`).join("");
+}
+$("filters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; filter = b.dataset.f; renderNews(); });
+
+/* ---------- render: sources ---------- */
+const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+function renderSources() {
+  $("srcList").innerHTML = S.sources.length ? S.sources.map((s, idx) => {
+    const st = S.status[srcKey(s)];
+    let stTxt = "";
+    if (s.type === "x" && !feedUrlFor(s)) stTxt = `<div class="st">link do profilu w X</div>`;
+    else if (st) stTxt = st.ok ? `<div class="st ok">✓ działa · ${st.n} wpisów</div>` : `<div class="st err">⚠ nie udało się pobrać (${esc(st.err)})</div>`;
+    return `<div class="srow">
+      <div class="badge ${s.type === "x" ? "x" : ""}">${s.type === "x" ? "𝕏" : "RSS"}</div>
+      <div class="info"><div class="nm">${esc(s.name)}</div><div class="u">${esc(s.type === "x" ? "@" + s.handle : s.url)}</div>${stTxt}</div>
+      <label class="switch" aria-label="Włącz ${esc(s.name)}"><input type="checkbox" data-tog="${idx}" ${s.on ? "checked" : ""}><span></span></label>
+      <button class="icon-btn" data-del="${idx}" aria-label="Usuń ${esc(s.name)}">${ICON_TRASH}</button>
+    </div>`;
+  }).join("") : `<p class="empty">Brak źródeł.</p>`;
+  renderGuide();
+}
+$("srcList").addEventListener("change", e => { const i = e.target.dataset.tog; if (i == null) return; S.sources[i].on = e.target.checked; save(); renderNews(); renderGuide(); });
+$("srcList").addEventListener("click", e => {
+  const b = e.target.closest("[data-del]"); if (!b) return;
+  const s = S.sources[b.dataset.del];
+  if (!confirm(`Usunąć „${s.name}”?`)) return;
+  S.sources.splice(b.dataset.del, 1); save(); renderSources(); renderNews();
+});
+
+/* ---------- render: guide ---------- */
+function shortcutUrls() { return S.sources.filter(s => s.on).map(feedUrlFor).filter(Boolean); }
+function renderGuide() {
+  $("feedList").value = shortcutUrls().join("\n");
+  $("xInList").textContent = S.xBridge.includes("{handle}") ? " (łącznie z kontami X przez mostek)" : "";
+  $("perSrcTxt").textContent = S.perSource;
+  const t = [...S.times].sort();
+  $("t0").textContent = t[0]; $("tRest").textContent = t.slice(1).join(", ");
+  if (!$("times").children.length) {
+    $("times").innerHTML = S.times.map((v, i) => `<input type="time" value="${esc(v)}" data-ti="${i}" aria-label="Godzina wydania ${i + 1}">`).join("");
+  }
+  $("perSrc").value = String(S.perSource);
+  if (document.activeElement !== $("xBridge")) $("xBridge").value = S.xBridge;
+  $("proxy").value = S.proxy;
+}
+$("times").addEventListener("change", e => { const i = e.target.dataset.ti; if (i == null || !e.target.value) return; S.times[i] = e.target.value; save(); renderEdition(); renderGuide(); });
+$("perSrc").addEventListener("change", e => { S.perSource = +e.target.value; save(); renderNews(); renderGuide(); });
+$("xBridge").addEventListener("change", e => { S.xBridge = e.target.value.trim(); save(); renderGuide(); renderSources(); refresh(); });
+$("proxy").addEventListener("change", e => { S.proxy = e.target.value; save(); });
+$("copyList").addEventListener("click", () => copy($("feedList").value, "Skopiowano listę — wklej ją w akcji „Tekst”"));
+$("reset").addEventListener("click", () => { if (!confirm("Przywrócić domyślny zestaw źródeł?")) return; S.sources = DEFAULT_SOURCES.map(fromSpec); save(); renderSources(); refresh(); });
+
+/* ---------- add content sheet ---------- */
+function openSheet() { $("scrim").hidden = $("sheet").hidden = false; $("q").value = ""; renderResults(); setTimeout(() => $("q").focus(), 50); }
+function closeSheet() { $("scrim").hidden = $("sheet").hidden = true; }
+$("addOpen").onclick = $("addOpen2").onclick = openSheet;
+$("addClose").onclick = $("scrim").onclick = closeSheet;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(); });
+
+function hl(text, q) {
+  if (!q) return esc(text);
+  const n = norm(text), i = n.indexOf(q);
+  if (i < 0) return esc(text);
+  return esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + q.length)) + "</mark>" + esc(text.slice(i + q.length));
+}
+function score(c, q) {
+  const name = norm(c.name), hay = norm([c.name, c.kw, c.handle, c.url].join(" "));
+  if (name.startsWith(q) || norm(c.handle || "").startsWith(q)) return 3;
+  if (hay.split(/[\s.·/@_-]+/).some(w => w.startsWith(q))) return 2;
+  return hay.includes(q) ? 1 : 0;
+}
+let sugList = [];
+function renderResults() {
+  const raw = $("q").value.trim();
+  const q = norm(raw.replace(/^@/, ""));
+  const have = new Set(S.sources.map(srcKey));
+  let hits = q ? CATALOG.map(c => [c, score(c, q)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(x => x[0]) : CATALOG;
+  if (raw.startsWith("@")) hits = hits.filter(c => c.type === "x");
+  sugList = [];
+  const row = (c, extra = "") => {
+    const i = sugList.push(c) - 1, added = have.has(srcKey(c));
+    return `<div class="sug"><div class="srow" style="border:0;padding:0;flex:1;min-width:0"><div class="badge ${c.type === "x" ? "x" : ""}">${c.type === "x" ? "𝕏" : "RSS"}</div>
+      <div class="info"><div class="nm">${hl(c.name, q)}</div><div class="u">${c.type === "x" ? "@" + hl(c.handle, q) : esc(c.url)}</div></div></div>
+      ${extra}<button class="addbtn" data-add="${i}" ${added ? "disabled" : ""}>${added ? "✓ Dodane" : "+ Dodaj"}</button></div>`;
+  };
+  const rss = hits.filter(c => c.type === "rss"), xs = hits.filter(c => c.type === "x");
+  let html = "";
+  if (/^https?:\/\/\S+\.\S+/i.test(raw)) {
+    html += `<div class="grp">Własny adres</div>` + row({ type: "rss", url: raw, name: hostName(raw) });
+  }
+  if (rss.length) html += `<div class="grp">Kanały RSS</div>` + rss.map(c => row(c)).join("");
+  if (xs.length) html += `<div class="grp">Podpowiedzi z X</div>` + xs.map(c => row(c, `<a class="peek" href="https://x.com/${encodeURIComponent(c.handle)}" target="_blank" rel="noopener">profil</a>`)).join("");
+  const handle = raw.replace(/^@/, "").replace(/\s+/g, "");
+  if (raw && !/^https?:/i.test(raw)) {
+    html += `<div class="grp">Szukaj dalej na X</div>`;
+    if (/^\w{1,15}$/.test(handle) && (raw.startsWith("@") || !xs.length) && !CATALOG.some(c => c.type === "x" && c.handle.toLowerCase() === handle.toLowerCase()))
+      html += row({ type: "x", handle, name: "@" + handle }, `<a class="peek" href="https://x.com/${encodeURIComponent(handle)}" target="_blank" rel="noopener">profil</a>`);
+    html += `<div class="sug"><div class="info"><div class="nm">Szukaj „${esc(raw)}” na X</div><div class="u">Znajdź konto, wróć i wpisz jego @nazwę</div></div><a class="addbtn" href="https://x.com/search?q=${encodeURIComponent(raw)}&f=user" target="_blank" rel="noopener">Otwórz ↗</a></div>`;
+  }
+  $("results").innerHTML = html || `<p class="empty">Nic nie znaleziono. Wklej adres kanału RSS (https://…) albo wpisz @konto z X.</p>`;
+}
+$("q").addEventListener("input", renderResults);
+$("results").addEventListener("click", e => {
+  const b = e.target.closest("[data-add]"); if (!b) return;
+  const c = sugList[b.dataset.add];
+  const s = c.type === "x" ? { type: "x", handle: c.handle, name: c.name, on: true } : { type: "rss", url: c.url, name: c.name, on: true };
+  if (S.sources.some(x => srcKey(x) === srcKey(s))) return;
+  S.sources.push(s); save();
+  b.disabled = true; b.textContent = "✓ Dodane";
+  toast(`Dodano: ${s.name}`);
+  renderSources(); renderNews();
+  if (feedUrlFor(s)) addOne(s);
+});
+async function addOne(s) {
+  try {
+    const items = parseFeed(await fetchFeedText(feedUrlFor(s)), s);
+    S.cache = S.cache.filter(i => i.src !== srcKey(s)).concat(items.slice(0, Math.max(S.perSource, 8)));
+    S.status[srcKey(s)] = { ok: true, n: items.length, at: Date.now() };
+  } catch (e) { S.status[srcKey(s)] = { ok: false, err: String(e.message || e), at: Date.now() }; toast(`„${s.name}”: nie udało się pobrać kanału`); }
+  save(); renderSources(); renderNews();
+}
+
+/* ---------- read aloud ---------- */
+let speaking = false;
+function pickVoice() { const v = speechSynthesis.getVoices(); return v.find(x => /^pl/i.test(x.lang) && /enhanced|premium|zosia|ewa|krzysztof/i.test(x.name)) || v.find(x => /^pl/i.test(x.lang)); }
+$("speak").addEventListener("click", () => {
+  if (!("speechSynthesis" in window)) return toast("Ta przeglądarka nie umie czytać na głos");
+  if (speaking) { speechSynthesis.cancel(); return; }
+  const items = visibleItems().slice(0, 12);
+  if (!items.length) return toast("Brak newsów do odczytania");
+  const { cur } = currentEdition();
+  const parts = [`Prasówka, wydanie ${hhmm(cur)}.`, ...items.map(i => `${i.srcName.replace(/·/g, ",")}. ${i.title}.`)];
+  const voice = pickVoice();
+  speechSynthesis.cancel();
+  parts.forEach((p, idx) => {
+    const u = new SpeechSynthesisUtterance(p); u.lang = "pl-PL"; if (voice) u.voice = voice; u.rate = 1.02;
+    if (idx === 0) u.onstart = () => { speaking = true; $("speak").querySelector("span").textContent = "Zatrzymaj"; };
+    if (idx === parts.length - 1) u.onend = u.onerror = () => { speaking = false; $("speak").querySelector("span").textContent = "Odczytaj"; };
+    speechSynthesis.speak(u);
+  });
+});
+
+/* ---------- sharing ---------- */
+const appUrl = () => location.origin + location.pathname;
+function packSources() {
+  const specs = S.sources.map(s => s.type === "x" ? "@" + s.handle : s.url + (CATALOG.some(c => c.url === s.url) ? "" : "|" + s.name));
+  return btoa(unescape(encodeURIComponent(JSON.stringify(specs)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function share(data, fallbackText) {
+  if (navigator.share) { try { await navigator.share(data); return; } catch (e) { if (e.name === "AbortError") return; } }
+  copy(fallbackText, "Skopiowano link");
+}
+$("shareApp").onclick = () => share({ title: "Prasówka", text: "Prasówka — newsy z RSS i X. Otwórz w Safari i dodaj do ekranu początkowego.", url: appUrl() }, appUrl());
+$("shareSrc").onclick = $("shareSrc2").onclick = () => { const u = appUrl() + "#z=" + packSources(); share({ title: "Moje źródła w Prasówce", url: u }, u); };
+function importFromHash() {
+  const m = location.hash.match(/^#z=([\w-]+)/); if (!m) return;
+  history.replaceState(null, "", location.pathname);
+  try {
+    const b64 = m[1].replace(/-/g, "+").replace(/_/g, "/");
+    const specs = JSON.parse(decodeURIComponent(escape(atob(b64))));
+    if (!Array.isArray(specs) || !specs.length) return;
+    if (!confirm(`Wczytać zestaw ${specs.length} źródeł od znajomego? Dotychczasowe źródła zostaną zachowane, nowe — dopisane.`)) return;
+    const have = new Set(S.sources.map(srcKey));
+    for (const sp of specs) {
+      if (typeof sp !== "string") continue;
+      const [spec, name] = sp.split("|");
+      if (!/^@\w{1,15}$/.test(spec) && !/^https?:\/\//.test(spec)) continue;
+      const s = fromSpec(spec); if (name) s.name = name;
+      if (!have.has(srcKey(s))) { S.sources.push(s); have.add(srcKey(s)); }
+    }
+    save(); toast("Wczytano zestaw źródeł");
+  } catch { toast("Nieprawidłowy link z zestawem"); }
+}
+
+/* ---------- misc ---------- */
+let toastT;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
+async function copy(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg); }
+  catch { const ta = $("feedList"); const old = ta.value; ta.value = text; ta.select(); document.execCommand("copy"); ta.value = old; toast(msg); }
+}
+document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("nav.tabs button").forEach(x => x.setAttribute("aria-selected", x === b));
+  ["news", "sources", "guide"].forEach(t => $("tab-" + t).hidden = t !== b.dataset.tab);
+  window.scrollTo(0, 0);
+}));
+$("refresh").onclick = refresh;
+
+importFromHash();
+renderEdition(); renderSources(); renderNews();
+if (S.fetchedAt) $("status").textContent = `Ostatnia aktualizacja ${hhmm(new Date(S.fetchedAt))}`;
+S.lastVisit = Date.now(); save();
+// odśwież przy starcie, jeśli od ostatniego pobrania minęło wydanie albo 15 min
+if (!S.fetchedAt || S.fetchedAt < currentEdition().cur.getTime() || Date.now() - S.fetchedAt > 15 * 60000) refresh();
+setInterval(renderEdition, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderEdition(); if (Date.now() - S.fetchedAt > 15 * 60000) refresh(); } });
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
