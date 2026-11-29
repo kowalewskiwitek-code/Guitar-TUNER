@@ -12,4 +12,4 @@ Konta z X: X nie ma darmowego RSS, więc domyślnie konta otwierają się w apli
 
 ## Szybkie ładowanie
 
-Workflow `.github/workflows/newsy-feeds.yml` co ~20 minut pobiera wszystkie kanały z `newsy/sources.js` i zapisuje je jako jeden plik `feeds.json` na gałęzi `newsy-data` (jeden commit, nadpisywany). Aplikacja wczytuje go jednym żądaniem z `raw.githubusercontent.com`; na żywo pobiera tylko kanały spoza katalogu. Log workflowu pokazuje, które adresy kanałów nie działają.
+Workflow `.github/workflows/newsy-feeds.yml` co ~10 minut próbuje pobrać wszystkie kanały z `newsy/sources.js` i zapisuje je jako jeden plik `feeds.json` na gałęzi `newsy-data` (jeden commit, nadpisywany). Aplikacja wczytuje go jednym żądaniem z `raw.githubusercontent.com`; na żywo pobiera tylko kanały spoza katalogu. Log workflowu pokazuje, które adresy kanałów nie działają.
