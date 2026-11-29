@@ -230,6 +230,9 @@ dialog::backdrop { background: rgba(20,15,5,.45); }
 .vbadge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: var(--sunk); color: var(--muted); }
 .vbadge.top { background: var(--good-bg); color: var(--good); }
 .vhelp { margin-top: 12px; font-size: 14px; color: var(--muted); }
+.vdiag { margin-top: 12px; font-size: 13px; color: var(--muted); }
+.vdiag summary { cursor: pointer; font-weight: 700; }
+.vdiag div { margin-top: 6px; max-height: 30vh; overflow-y: auto; font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; line-height: 1.5; overflow-wrap: anywhere; }
 .vhelp ol { margin: 6px 0 0; padding-left: 20px; }
 @media (prefers-reduced-motion: reduce) { *, .card { transition: none !important; animation: none !important; } }
 @media (min-width: 700px) { .q { font-size: 28px; } .big .tg { font-size: 38px; } }
@@ -294,6 +297,8 @@ dialog::backdrop { background: rgba(20,15,5,.45); }
     <p id="vSub">Wybierz głos z akcentem rodzimego użytkownika.</p>
     <div class="vlist" id="vList"></div>
     <div class="vhelp" id="vHelp"></div>
+    <button type="button" class="btn ghost" id="vRefresh" style="margin-top:12px;min-height:44px;font-size:15px">↻ Odśwież listę głosów</button>
+    <details class="vdiag"><summary id="vDiagSum">Wszystkie głosy widoczne dla aplikacji</summary><div id="vDiag"></div></details>
     <div style="margin-top:14px"><button class="btn" type="button" id="vClose">Gotowe</button></div>
   </div>
 </dialog>
@@ -979,9 +984,19 @@ function renderVoices() {
        <p style="margin:6px 0 0">Tłumacz Apple korzysta z głosów Siri, których iOS nie udostępnia stronom internetowym – głosy Premium brzmią najbliżej.</p>`
     : `Lepsze głosy możesz doinstalować w ustawieniach systemu (zamiana tekstu na mowę) dla języka: ${esc(L.name)}. W Chrome dostępne są też głosy „Google”.`;
 }
-$("voiceBtn").onclick = () => { renderVoices(); $("vdlg").showModal(); };
+function renderDiag() {
+  const all = TTS ? TTS.getVoices() : [];
+  $("vDiagSum").textContent = `Wszystkie głosy widoczne dla aplikacji (${all.length})`;
+  $("vDiag").innerHTML = all.length ? all.slice().sort((a, b) => a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name))
+    .map(v => `${esc(v.lang)} · <b>${esc(v.name)}</b>${v.default ? " (domyślny)" : ""}<br>${esc(v.voiceURI)}`).join("<br><br>") : "Telefon nie zwrócił żadnego głosu.";
+}
+$("voiceBtn").onclick = () => { renderVoices(); renderDiag(); $("vdlg").showModal(); };
+$("vRefresh").onclick = () => { // WebKit refreshes its voice list after speaking once
+  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; TTS && TTS.speak(u); } catch (e) {}
+  setTimeout(() => { loadVoices(); renderVoices(); renderDiag(); toast(`Znaleziono głosów dla języka ${esc(LANGS[S.lang].name)}: ${voicesFor(S.lang).length}`); }, 600);
+};
 $("vClose").onclick = () => $("vdlg").close();
-if (TTS && TTS.addEventListener) TTS.addEventListener("voiceschanged", () => { if ($("vdlg").open) renderVoices(); });
+if (TTS && TTS.addEventListener) TTS.addEventListener("voiceschanged", () => { if ($("vdlg").open) { renderVoices(); renderDiag(); } });
 $("infoBtn").onclick = () => $("info").showModal();
 $("infoClose").onclick = () => $("info").close();
 $("resetBtn").onclick = () => { if (confirm(`Usunąć cały postęp w języku: ${LANGS[S.lang].name}?`)) { delete S.langs[S.lang]; save(); $("info").close(); applyLang(); } };
