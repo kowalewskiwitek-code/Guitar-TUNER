@@ -1,0 +1,912 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Poliglota</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Poliglota">
+<meta name="theme-color" content="#f6f2ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#15140f" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root {
+  --bg: #f6f2ea; --surface: #fffdf8; --sunk: #efe9dd; --ink: #1f1c16; --muted: #6e675b; --line: #e3dccd;
+  --good: #1d8a4e; --good-bg: #e2f3e8; --bad: #c8382e; --bad-bg: #fbe6e3; --warn: #a66300;
+  --accent: #c4532c; --on-accent: #fff;
+  --display: "Bricolage Grotesque", "Avenir Next", system-ui, sans-serif;
+  --body: "Atkinson Hyperlegible", system-ui, -apple-system, sans-serif;
+  --r: 16px; --shadow: 0 1px 0 rgba(0,0,0,.04), 0 6px 20px -12px rgba(60,40,10,.25);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #15140f; --surface: #1f1d17; --sunk: #191812; --ink: #f2eee4; --muted: #a39c8e; --line: #322f27;
+    --good: #45c27a; --good-bg: #16301f; --bad: #f06b5f; --bad-bg: #3a1c19; --warn: #e0a243;
+    --shadow: 0 1px 0 rgba(0,0,0,.3), 0 8px 24px -14px rgba(0,0,0,.8);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #15140f; --surface: #1f1d17; --sunk: #191812; --ink: #f2eee4; --muted: #a39c8e; --line: #322f27;
+  --good: #45c27a; --good-bg: #16301f; --bad: #f06b5f; --bad-bg: #3a1c19; --warn: #e0a243;
+  --shadow: 0 1px 0 rgba(0,0,0,.3), 0 8px 24px -14px rgba(0,0,0,.8);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 17px/1.45 var(--body); -webkit-text-size-adjust: 100%; overscroll-behavior: none; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0; }
+h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1.1; }
+.sa-x { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+
+/* ---------- top bar ---------- */
+.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding-top: max(8px, env(safe-area-inset-top)); border-bottom: 1px solid var(--line); }
+.brandrow { display: flex; align-items: center; gap: 10px; height: 40px; }
+.brand { font: 800 20px var(--display); letter-spacing: -.02em; display: flex; align-items: center; gap: 8px; }
+.brand i { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); display: inline-block; }
+.stats { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.stat { display: flex; align-items: center; gap: 4px; font-weight: 700; font-size: 15px; padding: 4px 9px; border-radius: 99px; background: var(--surface); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.iconbtn { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); background: var(--surface); font-weight: 700; color: var(--muted); }
+.langs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 8px 0 10px; scroll-snap-type: x proximity; }
+.langs::-webkit-scrollbar { display: none; }
+.lang { flex: none; display: flex; align-items: center; gap: 7px; padding: 7px 13px 7px 10px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; font-size: 15px; scroll-snap-align: start; white-space: nowrap; }
+.lang .fl { font-size: 20px; line-height: 1; }
+.lang small { font-weight: 400; color: var(--muted); font-size: 12px; }
+.lang[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+
+/* ---------- home ---------- */
+main { padding-top: 14px; padding-bottom: calc(110px + env(safe-area-inset-bottom)); max-width: 680px; margin: 0 auto; }
+.today { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; box-shadow: var(--shadow); display: grid; gap: 10px; }
+.today-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.today-h h2 { font-size: 22px; }
+.today-h span { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.goal { height: 10px; border-radius: 99px; background: var(--sunk); overflow: hidden; }
+.goal i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .4s; }
+.today-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 14px; }
+.chipbtn { padding: 7px 12px; border-radius: 99px; background: var(--sunk); font-weight: 700; font-size: 14px; color: var(--ink); }
+.chipbtn.hot { background: var(--accent); color: var(--on-accent); }
+
+.stage { margin-top: 22px; }
+.stage-h { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 10px; }
+.stage-n { font: 800 13px var(--display); letter-spacing: .12em; color: var(--accent); text-transform: uppercase; }
+.stage-h h3 { font-size: 23px; margin-top: 2px; }
+.stage-h p { margin: 3px 0 0; color: var(--muted); font-size: 14px; }
+.stage-p { margin-left: auto; flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.stage.locked .stage-h { opacity: .55; }
+.rows { display: grid; gap: 8px; }
+.row { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; min-height: 64px; }
+.row:not(:disabled):active { transform: scale(.99); }
+.row:disabled { cursor: default; }
+.row .ic { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: var(--sunk); }
+.row .tx { flex: 1; min-width: 0; }
+.row .tx b { display: block; font-size: 16px; }
+.row .tx small { color: var(--muted); font-size: 13px; }
+.row .st { flex: none; font-size: 13px; font-weight: 700; color: var(--muted); }
+.row.done .ic { background: color-mix(in srgb, var(--good) 18%, var(--surface)); }
+.row.done .st { color: var(--good); }
+.row.next { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.row.next .ic { background: var(--accent); }
+.row.next .st { color: var(--accent); }
+.row.locked { opacity: .5; }
+.row.exam .ic { border-radius: 12px; }
+.row.exam.passed .ic { background: color-mix(in srgb, var(--good) 18%, var(--surface)); }
+
+/* ---------- dock ---------- */
+.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; padding-top: 10px; padding-bottom: max(12px, env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--bg) 70%, transparent); display: flex; gap: 10px; justify-content: center; }
+.dock button { flex: 1; max-width: 330px; min-height: 54px; border-radius: 16px; font: 800 15px var(--display); letter-spacing: .04em; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: var(--shadow); }
+.dock .fc { background: var(--ink); color: var(--bg); }
+.dock .qt { background: var(--surface); border: 1.5px solid var(--ink); }
+
+/* ---------- session (lesson / test) ---------- */
+.screen { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: flex; flex-direction: column; }
+.ov { z-index: 20; }
+.sx { display: flex; flex-direction: column; height: 100%; max-width: 680px; width: 100%; margin: 0 auto; }
+.sx-top { padding-top: max(10px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 12px; min-height: 52px; }
+.x { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; color: var(--muted); flex: none; }
+.bar { flex: 1; height: 12px; background: var(--sunk); border-radius: 99px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .35s; }
+.cnt { flex: none; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 4ch; text-align: right; }
+.sx-title { font: 800 12px var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+.pills { display: flex; gap: 8px; padding-top: 8px; }
+.pills button { flex: 1; padding: 9px 10px; border-radius: 12px; font: 800 12.5px var(--display); letter-spacing: .05em; text-transform: uppercase; border: 1.5px solid var(--line); background: var(--surface); display: flex; justify-content: center; align-items: center; gap: 6px; }
+.sx-body { flex: 1; overflow-y: auto; padding-top: 18px; padding-bottom: 18px; -webkit-overflow-scrolling: touch; }
+.sx-foot { border-top: 1px solid var(--line); padding-top: 12px; padding-bottom: max(14px, env(safe-area-inset-bottom)); background: var(--surface); transition: background .2s; }
+.sx-foot.ok { background: var(--good-bg); border-color: transparent; }
+.sx-foot.bad { background: var(--bad-bg); border-color: transparent; }
+.fb { display: none; margin-bottom: 10px; }
+.sx-foot.ok .fb, .sx-foot.bad .fb { display: block; }
+.fb h4 { margin: 0 0 3px; font: 800 20px var(--display); }
+.sx-foot.ok h4 { color: var(--good); } .sx-foot.bad h4 { color: var(--bad); }
+.fb p { margin: 0; font-size: 16px; }
+.fb .note { color: var(--warn); font-size: 14px; margin-top: 4px; font-weight: 700; }
+.btn { width: 100%; min-height: 52px; border-radius: 14px; font: 800 17px var(--display); letter-spacing: .03em; background: var(--accent); color: var(--on-accent); box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 70%, #000); }
+.btn:disabled { background: var(--sunk); color: var(--muted); box-shadow: none; cursor: default; }
+.sx-foot.ok .btn { background: var(--good); box-shadow: 0 3px 0 color-mix(in srgb, var(--good) 70%, #000); }
+.sx-foot.bad .btn { background: var(--bad); box-shadow: 0 3px 0 color-mix(in srgb, var(--bad) 70%, #000); }
+.btn.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--line); box-shadow: none; }
+.btnrow { display: flex; gap: 10px; }
+
+.kind { font: 800 13px var(--display); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+.q { font: 700 24px/1.25 var(--display); margin: 0 0 18px; }
+.q .pl { display: block; }
+.big { text-align: center; padding: 10px 0; }
+.big .em { font-size: 64px; line-height: 1.1; min-height: 70px; }
+.em.txt { font: 800 40px var(--display); display: inline-grid; place-items: center; min-width: 84px; height: 84px; padding: 0 12px; border-radius: 22px; background: var(--sunk); color: var(--accent); }
+.big .tg { font: 800 32px/1.15 var(--display); margin: 10px 0 6px; overflow-wrap: anywhere; }
+.big .plw { color: var(--muted); font-size: 18px; }
+.say { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 99px; background: var(--sunk); font-weight: 700; font-size: 15px; margin: 4px; }
+.say.lg { width: 96px; height: 96px; border-radius: 28px; justify-content: center; font-size: 40px; background: var(--accent); color: var(--on-accent); padding: 0; }
+.prompt { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; }
+.prompt .em { font-size: 34px; flex: none; }
+.prompt .em.txt { font-size: 20px; min-width: 46px; height: 46px; border-radius: 12px; }
+.prompt b { font-size: 20px; flex: 1; }
+.opts { display: grid; gap: 10px; }
+.opt { width: 100%; text-align: left; padding: 14px 16px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); font-size: 17px; font-weight: 700; box-shadow: 0 2px 0 var(--line); display: flex; gap: 12px; align-items: center; }
+.opt kbd { font: 700 12px var(--body); color: var(--muted); border: 1px solid var(--line); border-radius: 6px; min-width: 22px; height: 22px; display: inline-grid; place-items: center; flex: none; }
+.opt[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); box-shadow: 0 2px 0 var(--accent); }
+.opt.right { border-color: var(--good); background: var(--good-bg); box-shadow: none; }
+.opt.wrong { border-color: var(--bad); background: var(--bad-bg); box-shadow: none; }
+.inp { width: 100%; font: 700 20px var(--body); padding: 14px 16px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); outline: none; }
+.inp:focus { border-color: var(--accent); }
+.keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.keys button { min-width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; font-size: 17px; }
+.answer { min-height: 64px; border-bottom: 2px solid var(--line); display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0 12px; margin-bottom: 18px; align-content: flex-start; }
+.bank { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.tok { padding: 9px 13px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; font-size: 17px; box-shadow: 0 2px 0 var(--line); }
+.tok.used { visibility: hidden; }
+.match { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.match .col { display: grid; gap: 10px; align-content: start; }
+.mt { min-height: 54px; padding: 10px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; font-size: 15.5px; box-shadow: 0 2px 0 var(--line); overflow-wrap: anywhere; }
+.mt.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.mt.ok { border-color: var(--good); background: var(--good-bg); opacity: .45; box-shadow: none; pointer-events: none; }
+.mt.no { border-color: var(--bad); background: var(--bad-bg); animation: shake .3s; }
+@keyframes shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.tipcard { background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 14px; padding: 16px 18px; font-size: 17px; }
+.tipcard h3 { font-size: 22px; margin-bottom: 8px; }
+.tipcard ul { margin: 12px 0 0; padding-left: 18px; color: var(--muted); font-size: 15px; }
+.end { text-align: center; padding-top: 10px; }
+.end .em { font-size: 72px; }
+.end h2 { font-size: 30px; margin: 6px 0 8px; }
+.end p { color: var(--muted); margin: 0 0 6px; }
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 18px 0; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 6px; }
+.kpi b { display: block; font: 800 24px var(--display); font-variant-numeric: tabular-nums; }
+.kpi span { font-size: 12px; color: var(--muted); }
+.mistakes { text-align: left; display: grid; gap: 6px; margin-top: 10px; }
+.mistakes div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; font-size: 15px; }
+.mistakes small { color: var(--muted); display: block; }
+
+/* ---------- flashcards ---------- */
+.seg { display: flex; background: var(--sunk); border-radius: 12px; padding: 3px; gap: 3px; }
+.seg button { flex: 1; padding: 8px 4px; border-radius: 9px; font-weight: 700; font-size: 13.5px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.fcopts { display: grid; gap: 8px; padding-top: 10px; }
+.fcmeta { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 14px; }
+.dirbtn { padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; font-size: 13px; color: var(--ink); }
+.cardwrap { perspective: 1200px; padding: 6px 0; }
+.card { position: relative; width: 100%; min-height: 300px; transform-style: preserve-3d; transition: transform .45s cubic-bezier(.2,.8,.2,1); cursor: pointer; }
+.card.flip { transform: rotateY(180deg); }
+.face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 22px; text-align: center; gap: 8px; }
+.face.back { transform: rotateY(180deg); border-top: 6px solid var(--accent); }
+.face .em { font-size: 56px; }
+.face .w { font: 800 30px/1.2 var(--display); overflow-wrap: anywhere; }
+.face .s { color: var(--muted); font-size: 17px; }
+.face .hint { position: absolute; bottom: 14px; font-size: 13px; color: var(--muted); }
+.rate { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.rate button { padding: 10px 4px; border-radius: 12px; font-weight: 700; font-size: 14px; background: var(--surface); border: 1.5px solid var(--line); display: grid; gap: 2px; }
+.rate button small { font-weight: 400; color: var(--muted); font-size: 11.5px; }
+.rate .r0 { border-color: var(--bad); color: var(--bad); }
+.rate .r2 { border-color: var(--good); color: var(--good); }
+.empty { text-align: center; padding: 40px 10px; color: var(--muted); }
+.empty .em { font-size: 54px; }
+.empty h3 { color: var(--ink); font-size: 22px; margin: 8px 0; }
+
+/* ---------- info dialog ---------- */
+dialog { border: 0; border-radius: 22px; padding: 0; width: min(560px, calc(100% - 24px)); max-height: 86vh; background: var(--surface); color: var(--ink); box-shadow: 0 30px 80px -20px rgba(0,0,0,.5); }
+dialog::backdrop { background: rgba(20,15,5,.45); }
+.dlg { padding: 20px 20px 18px; }
+.dlg h2 { font-size: 26px; margin-bottom: 4px; }
+.dlg > p { color: var(--muted); margin: 0 0 12px; }
+.mth { display: grid; gap: 10px; }
+.mth div { display: grid; grid-template-columns: 34px 1fr; gap: 8px; font-size: 15px; }
+.mth .e { font-size: 24px; }
+.mth b { display: block; font-size: 16px; }
+.mth small { color: var(--muted); }
+.dlg .danger { margin-top: 16px; color: var(--bad); font-weight: 700; font-size: 14px; text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { *, .card { transition: none !important; animation: none !important; } }
+@media (min-width: 700px) { .q { font-size: 28px; } .big .tg { font-size: 38px; } }
+</style>
+</head>
+<body>
+
+<header class="top sa-x">
+  <div class="brandrow">
+    <div class="brand"><i></i>Poliglota</div>
+    <div class="stats">
+      <span class="stat" title="Seria dni nauki">🔥 <span id="streak">0</span></span>
+      <span class="stat" title="Punkty doświadczenia w tym języku">⭐ <span id="xp">0</span></span>
+      <button class="iconbtn" id="infoBtn" type="button" aria-label="Jak działa nauka">?</button>
+    </div>
+  </div>
+  <nav class="langs" id="langs" aria-label="Wybór języka"></nav>
+</header>
+
+<main class="sa-x" id="home">
+  <section class="today" aria-label="Dzisiaj">
+    <div class="today-h"><h2 id="hello">Buongiorno!</h2><span id="goalTxt">0 / 30 XP</span></div>
+    <div class="goal"><i id="goalBar"></i></div>
+    <div class="today-row" id="todayRow"></div>
+  </section>
+  <div id="path"></div>
+</main>
+
+<nav class="dock sa-x" id="dock">
+  <button class="fc" type="button" data-act="cards">🃏 POĆWICZ Z FISZKAMI</button>
+  <button class="qt" type="button" data-act="test">📝 ROZWIĄŻ TEST</button>
+</nav>
+
+<div class="screen" id="play" hidden></div>
+<div class="screen ov" id="ov" hidden></div>
+
+<dialog id="info">
+  <div class="dlg">
+    <h2>Jak tu się uczysz</h2>
+    <p>Kurs łączy metody, które w badaniach nad uczeniem się wypadają najlepiej, z mechaniką znaną z aplikacji typu Duolingo czy Anki.</p>
+    <div class="mth">
+      <div><span class="e">🧠</span><span><b>Powtórki rozłożone w czasie</b><small>Fiszki planuje algorytm w stylu SM-2 (SuperMemo/Anki): każde słowo wraca tuż przed tym, jak zdążysz je zapomnieć (krzywa zapominania Ebbinghausa).</small></span></div>
+      <div><span class="e">🎯</span><span><b>Aktywne przypominanie</b><small>Zamiast czytać – odpowiadasz. „Efekt testowania” (Roediger i Karpicke, 2006) pokazuje, że wyciąganie informacji z pamięci utrwala ją silniej niż powtórne czytanie.</small></span></div>
+      <div><span class="e">🔀</span><span><b>Przeplatanie i rozciąganie powtórek</b><small>W lekcji zadania produkcyjne (pisanie, układanie zdań) wracają do słów sprzed chwili dopiero po kolejnej porcji materiału.</small></span></div>
+      <div><span class="e">🧱</span><span><b>Całe zwroty, nie tylko słowa</b><small>Podejście leksykalne: uczysz się gotowych „kawałków” języka, których od razu użyjesz w kawiarni, hotelu czy na dworcu.</small></span></div>
+      <div><span class="e">📈</span><span><b>Od najczęstszego do rzadszego</b><small>Etapy idą zgodnie z poziomami CEFR (A1 → A2): najpierw to, co słychać najczęściej.</small></span></div>
+      <div><span class="e">🖼️</span><span><b>Podwójne kodowanie</b><small>Obraz + dźwięk + słowo (Paivio): emoji i wymowa lektora tworzą dodatkowe ścieżki w pamięci.</small></span></div>
+      <div><span class="e">🏁</span><span><b>Nauka do opanowania</b><small>Każdy etap kończy test – zaliczasz go od 80%. Możesz też podejść do testu wcześniej i „przeskoczyć” etap, jeśli coś już umiesz.</small></span></div>
+      <div><span class="e">⏸️</span><span><b>Fiszki i test w każdej chwili</b><small>Przyciski „Poćwicz z fiszkami” i „Rozwiąż test” działają zawsze – także w środku lekcji. Lekcja czeka, aż wrócisz.</small></span></div>
+      <div><span class="e">🔥</span><span><b>Krótko, ale codziennie</b><small>Dzienny cel i seria dni: kilka minut dziennie działa lepiej niż godzina raz w tygodniu.</small></span></div>
+    </div>
+    <button class="danger" id="resetBtn" type="button">Wyzeruj postęp w tym języku</button>
+    <div style="margin-top:14px"><button class="btn" type="button" id="infoClose">Rozumiem</button></div>
+  </div>
+</dialog>
+
+<script src="course.js"></script>
+<script>
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = (a, n) => shuffle(a).slice(0, n);
+const DAY = 864e5, MIN = 6e4;
+
+/* ---------- languages ---------- */
+const LANGS = {
+  it: { name: "Włoski",     flag: "🇮🇹", tts: "it-IT", accent: "#c4532c", po: "po włosku",    gen: "włoskiego",    hello: "Buongiorno!",
+        keys: ["à","è","é","ì","ò","ù"], art: ["il","lo","la","i","gli","le","un","uno","una","l'","un'"] },
+  es: { name: "Hiszpański", flag: "🇪🇸", tts: "es-ES", accent: "#c98200", po: "po hiszpańsku", gen: "hiszpańskiego", hello: "¡Hola!",
+        keys: ["á","é","í","ó","ú","ñ","ü","¿","¡"], art: ["el","la","los","las","un","una"] },
+  fr: { name: "Francuski",  flag: "🇫🇷", tts: "fr-FR", accent: "#3557c8", po: "po francusku", gen: "francuskiego", hello: "Bonjour !",
+        keys: ["à","â","ç","é","è","ê","ë","î","ï","ô","û","ù","œ"], art: ["le","la","les","un","une","des","du","l'"] },
+  de: { name: "Niemiecki",  flag: "🇩🇪", tts: "de-DE", accent: "#2f7d6d", po: "po niemiecku", gen: "niemieckiego", hello: "Hallo!",
+        keys: ["ä","ö","ü","ß"], art: ["der","die","das","ein","eine","einen"] },
+  en: { name: "Angielski",  flag: "🇬🇧", tts: "en-GB", accent: "#8b3fd1", po: "po angielsku", gen: "angielskiego", hello: "Hello!",
+        keys: [], art: ["the","a","an"] },
+};
+const COLS = ["it","es","fr","de","en"];
+const DAILY_GOAL = 30, PASS = 0.8;
+
+/* ---------- course model ---------- */
+const COURSES = {};
+function course(lang) {
+  if (COURSES[lang]) return COURSES[lang];
+  const L = LANGS[lang], col = COLS.indexOf(lang) + 2, items = {};
+  const fill = s => s.replace("{po}", L.po).replace("{gen}", L.gen);
+  const stages = window.COURSE.map((s, si) => {
+    const stage = { id: "s" + si, n: si + 1, title: s.title, level: s.level, desc: s.desc, lessons: [] };
+    stage.lessons = s.lessons.map((l, li) => {
+      const lesson = { id: `s${si}l${li}`, n: li + 1, title: l.title, emoji: l.emoji, tip: l.tip && l.tip[lang], stage, items: [] };
+      lesson.items = l.rows.map((r, ii) => {
+        const alts = r[col].split("|");
+        const it = { id: `s${si}l${li}i${ii}`, emoji: r[0], pl: fill(r[1]), ans: alts[0], alts, lesson, stage };
+        items[it.id] = it; return it;
+      });
+      return lesson;
+    });
+    stage.items = stage.lessons.flatMap(l => l.items);
+    return stage;
+  });
+  return (COURSES[lang] = { stages, items, all: Object.values(items) });
+}
+
+/* ---------- storage ---------- */
+const KEY = "poliglota.v1";
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!S || typeof S !== "object") S = {};
+S.lang = LANGS[S.lang] ? S.lang : "it";
+S.langs = S.langs || {};
+S.days = S.days || {};
+S.streak = S.streak || { last: null, n: 0 };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+const P = (lang = S.lang) => (S.langs[lang] = S.langs[lang] || { cards: {}, lessons: {}, stages: {}, xp: 0 });
+const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+function addXP(n) {
+  if (!n) return;
+  const today = dayKey(), yest = dayKey(Date.now() - DAY);
+  P().xp += n;
+  S.days[today] = (S.days[today] || 0) + n;
+  if (S.streak.last !== today) { S.streak.n = S.streak.last === yest ? S.streak.n + 1 : 1; S.streak.last = today; }
+  save();
+}
+const streakNow = () => (S.streak.last === dayKey() || S.streak.last === dayKey(Date.now() - DAY)) ? S.streak.n : 0;
+
+/* ---------- spaced repetition (SM-2 style) ---------- */
+// card: { e: ease, i: interval (days), r: successful reps in a row, l: lapses, d: due ts, t: first learned ts, s: last seen ts }
+function ensureCard(id, dueIn = 20 * 60 * MIN) {
+  const c = P().cards;
+  if (!c[id]) c[id] = { e: 2.5, i: 0, r: 0, l: 0, d: Date.now() + dueIn, t: Date.now(), s: Date.now() };
+  else c[id].s = Date.now();
+  return c[id];
+}
+function schedule(card, q) { // q: 0 again, 1 hard, 2 good, 3 easy → returns new card (no mutation)
+  const c = Object.assign({}, card), now = Date.now();
+  if (q === 0) { c.r = 0; c.l++; c.e = Math.max(1.3, c.e - 0.2); c.i = 0; c.d = now + 10 * MIN; }
+  else {
+    if (q === 1) { c.i = c.r === 0 ? 0.5 : Math.max(1, c.i * 1.2); c.e = Math.max(1.3, c.e - 0.15); }
+    else if (q === 2) { c.i = c.r === 0 ? 1 : c.r === 1 ? 3 : Math.round(Math.max(c.i, 1) * c.e); }
+    else { c.i = c.r === 0 ? 3 : Math.round(Math.max(c.i, 1) * c.e * 1.3); c.e += 0.15; }
+    c.r++; c.d = now + c.i * DAY;
+  }
+  c.s = now;
+  return c;
+}
+function rateCard(id, q) { const c = ensureCard(id); P().cards[id] = schedule(c, q); save(); }
+const fmtIv = c => { const ms = c.d - Date.now(); if (ms < 60 * MIN) return Math.max(1, Math.round(ms / MIN)) + " min"; if (ms < DAY) return Math.round(ms / (60 * MIN)) + " h"; const d = Math.round(ms / DAY); return d + " d"; };
+const dueItems = (lang = S.lang) => { const now = Date.now(), C = course(lang); return Object.entries(P(lang).cards).filter(([id, c]) => c.d <= now && C.items[id]).sort((a, b) => a[1].d - b[1].d).map(([id]) => C.items[id]); };
+const learnedItems = (lang = S.lang) => { const C = course(lang); return Object.entries(P(lang).cards).filter(([id]) => C.items[id]).sort((a, b) => b[1].s - a[1].s).map(([id]) => C.items[id]); };
+function recentItems(limit = 20) { // material from "a moment ago": current lesson first, then most recently seen cards
+  const out = [], seen = new Set();
+  const add = it => { if (it && !seen.has(it.id)) { seen.add(it.id); out.push(it); } };
+  if (mainSession && mainSession.lang === S.lang) [...mainSession.introduced].reverse().forEach(id => add(course(S.lang).items[id]));
+  learnedItems().forEach(add);
+  return out.slice(0, limit);
+}
+
+/* ---------- progress / unlocking ---------- */
+const lessonDone = l => !!(P().lessons[l.id] && P().lessons[l.id].done);
+const stagePassed = s => !!(P().stages[s.id] && P().stages[s.id].passed);
+const stageOpen = s => s.n === 1 || stagePassed(course(S.lang).stages[s.n - 2]);
+const lessonOpen = l => stageOpen(l.stage) && (l.n === 1 || lessonDone(l.stage.lessons[l.n - 2]) || stagePassed(l.stage));
+function nextLesson() {
+  for (const s of course(S.lang).stages) {
+    if (!stageOpen(s)) return null;
+    if (stagePassed(s)) continue;
+    for (const l of s.lessons) if (!lessonDone(l)) return l;
+    return { exam: s };
+  }
+  return null;
+}
+
+/* ---------- answer checking ---------- */
+const norm = s => s.toLowerCase().replace(/[’‘`´]/g, "'").replace(/ß/g, "ss").replace(/œ/g, "oe").replace(/æ/g, "ae")
+  .replace(/[.,!?¿¡;:"«»„”“…()\-–—/]/g, " ").replace(/\s+/g, " ").trim();
+const key = s => norm(s).replace(/[\s']/g, "");
+const deacc = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "");
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function stripArticle(s, lang) {
+  const n = norm(s);
+  for (const a of LANGS[lang].art) {
+    if (a.endsWith("'")) { if (n.startsWith(a)) return n.slice(a.length); }
+    else if (n.startsWith(a + " ")) return n.slice(a.length + 1);
+  }
+  return null;
+}
+function grade(input, item, lang) {
+  const u = key(input); if (!u) return { ok: false };
+  for (const a of item.alts) if (key(a) === u) return { ok: true, match: a };
+  for (const a of item.alts) if (deacc(key(a)) === deacc(u)) return { ok: true, match: a, note: "Uważaj na akcenty: " + a };
+  for (const a of item.alts) { const s = stripArticle(a, lang); if (s && key(s) === u) return { ok: true, match: a, note: "Pamiętaj o rodzajniku: " + a }; }
+  for (const a of item.alts) { const k = deacc(key(a)); if (k.length >= 5 && lev(k, deacc(u)) <= 1) return { ok: true, match: a, note: "Mała literówka – poprawnie: " + a }; }
+  return { ok: false };
+}
+const tokens = s => s.replace(/[.,!?¿¡;:"«»„”“…]/g, " ").split(/\s+/).filter(Boolean);
+
+/* ---------- speech ---------- */
+const TTS = "speechSynthesis" in window ? window.speechSynthesis : null;
+let voices = [];
+const loadVoices = () => { voices = TTS ? TTS.getVoices() : []; };
+if (TTS) { loadVoices(); TTS.addEventListener && TTS.addEventListener("voiceschanged", loadVoices); }
+const voiceFor = lang => { const code = LANGS[lang].tts.toLowerCase(), base = code.slice(0, 2); const v = voices.filter(v => v.lang.replace("_", "-").toLowerCase().startsWith(base)); return v.find(v => v.lang.replace("_", "-").toLowerCase() === code && /enhanced|premium|natural|google/i.test(v.name)) || v.find(v => v.lang.replace("_", "-").toLowerCase() === code) || v[0] || null; };
+const canListen = lang => !!(TTS && voiceFor(lang));
+function speak(text, lang = S.lang, slow = false) {
+  if (!TTS) return;
+  try {
+    TTS.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = LANGS[lang].tts; const v = voiceFor(lang); if (v) u.voice = v;
+    u.rate = slow ? 0.6 : 0.92;
+    TTS.speak(u);
+  } catch (e) {}
+}
+const sayBtn = (text, cls = "") => TTS ? `<button type="button" class="say ${cls}" data-say="${esc(text)}" aria-label="Odsłuchaj">🔊</button>` : "";
+const slowBtn = text => TTS ? `<button type="button" class="say" data-say="${esc(text)}" data-slow="1" aria-label="Odsłuchaj wolniej">🐢 wolniej</button>` : "";
+const emo = e => /^[\p{L}\p{N}]{1,4}$/u.test(e) ? `<span class="em txt">${esc(e)}</span>` : `<span class="em">${esc(e)}</span>`;
+document.addEventListener("click", e => { const b = e.target.closest("[data-say]"); if (b) { e.stopPropagation(); speak(b.dataset.say, b.closest("[data-lang]")?.dataset.lang || S.lang, !!b.dataset.slow); } });
+
+/* ---------- distractors ---------- */
+function distractors(item, field, n, lang) {
+  const C = course(lang), bad = new Set([key(item[field]), ...item.alts.map(key)]);
+  const out = [], used = new Set();
+  const pools = [item.lesson.items, item.stage.items, C.all];
+  for (const pool of pools) {
+    for (const x of shuffle(pool)) {
+      const k = key(x[field]);
+      if (x.id === item.id || bad.has(k) || used.has(k) || x.pl === item.pl || x.alts.some(a => bad.has(key(a)))) continue;
+      used.add(k); out.push(x[field]); if (out.length >= n) return out;
+    }
+  }
+  return out;
+}
+
+/* ---------- step builders ---------- */
+function produceStep(it) { return tokens(it.ans).length >= 3 ? { type: "build", item: it } : { type: "type", item: it }; }
+function recogStep(it, k, lang) { const t = ["choose", "choosePl", canListen(lang) ? "listen" : "choose"][k % 3]; return { type: t, item: it }; }
+function lessonSteps(lesson, lang) {
+  const steps = [], items = lesson.items, chunks = [];
+  if (lesson.tip) steps.push({ type: "tip", lesson });
+  for (let i = 0; i < items.length; i += 3) chunks.push(items.slice(i, i + 3));
+  if (chunks.length > 1 && chunks[chunks.length - 1].length === 1) chunks[chunks.length - 2].push(chunks.pop()[0]);
+  let k = 0;
+  chunks.forEach((ch, ci) => {
+    ch.forEach(it => steps.push({ type: "intro", item: it }));
+    ch.forEach(it => steps.push(recogStep(it, k++, lang)));
+    if (ci > 0) shuffle(chunks[ci - 1]).forEach(it => steps.push(produceStep(it))); // expanding retrieval
+  });
+  shuffle(chunks[chunks.length - 1]).forEach(it => steps.push(produceStep(it)));
+  steps.push({ type: "match", items: items });
+  pick(items, 2).forEach(it => steps.push(Math.random() < .5 ? { type: "type", item: it } : recogStep(it, 1, lang)));
+  return steps;
+}
+function testSteps(pool, n, lang) {
+  const chosen = [];
+  while (chosen.length < n && pool.length) chosen.push(...shuffle(pool).slice(0, n - chosen.length));
+  return chosen.map((it, i) => {
+    const r = Math.random();
+    if (r < .2) return { type: "choose", item: it };
+    if (r < .35) return { type: canListen(lang) ? "listen" : "choosePl", item: it };
+    if (r < .45) return { type: "choosePl", item: it };
+    return produceStep(it);
+  });
+}
+
+/* ---------- session (lesson / stage test / quick test) ---------- */
+let mainSession = null, ovSession = null;
+class Session {
+  constructor(o) {
+    Object.assign(this, o); // root, steps, mode: lesson|exam|quick, lang, title, lesson?, stage?, onClose
+    this.i = 0; this.correct = 0; this.answered = 0; this.mist = []; this.introduced = new Set(); this.retried = new Set();
+    this.root.dataset.lang = this.lang;
+    this.root.innerHTML = `<div class="sx">
+      <div class="sa-x">
+        <div class="sx-top"><button type="button" class="x" aria-label="Zamknij">✕</button><div style="flex:1"><div class="bar"><i></i></div><div class="sx-title">${esc(this.title)}</div></div><span class="cnt"></span></div>
+        ${this.mode !== "quick" ? `<div class="pills"><button type="button" data-act="cards">🃏 Poćwicz z fiszkami</button><button type="button" data-act="test">📝 Rozwiąż test</button></div>` : ""}
+      </div>
+      <div class="sx-body sa-x"></div>
+      <div class="sx-foot"><div class="sa-x" style="max-width:680px;margin:0 auto"><div class="fb"></div><button type="button" class="btn go">Sprawdź</button></div></div>
+    </div>`;
+    this.body = this.root.querySelector(".sx-body");
+    this.foot = this.root.querySelector(".sx-foot");
+    this.fb = this.root.querySelector(".fb");
+    this.go = this.root.querySelector(".go");
+    this.root.querySelector(".x").onclick = () => this.quit();
+    this.go.onclick = () => this.primary();
+    this.show();
+  }
+  quit() {
+    if (this.finished || this.i === 0 || this.mode === "quick" || confirm(this.mode === "lesson" ? "Przerwać lekcję? Poznane już zwroty zostaną w fiszkach." : "Przerwać test etapu?")) this.close();
+  }
+  close() { this.closed = true; TTS && TTS.cancel(); this.onClose && this.onClose(this); }
+  progress() {
+    const tot = this.steps.length, done = Math.min(this.i, tot);
+    this.root.querySelector(".bar i").style.width = (done / tot * 100) + "%";
+    this.root.querySelector(".cnt").textContent = this.mode === "lesson" ? "" : `${Math.min(this.i + 1, tot)}/${tot}`;
+  }
+  setFoot(state, label, enabled = true) { this.foot.className = "sx-foot " + (state || ""); this.go.textContent = label; this.go.disabled = !enabled; }
+  show() {
+    this.progress();
+    this.phase = "ask"; this.fb.innerHTML = ""; this.body.scrollTop = 0;
+    const st = this.steps[this.i];
+    if (!st) return this.finish();
+    this.cur = st; this.answer = null;
+    const fn = this["r_" + st.type];
+    fn.call(this, st);
+  }
+  ready(v) { if (this.phase === "ask") this.go.disabled = !v; }
+  primary() {
+    if (this.go.disabled) return;
+    if (this.phase === "info") { this.i++; return this.show(); }
+    if (this.phase === "ask") return this.check();
+    if (this.phase === "fb") { this.i++; return this.show(); }
+    if (this.phase === "end") return this.close();
+  }
+  check() {
+    const st = this.cur, it = st.item;
+    let res;
+    if (st.type === "type") res = grade(this.answer || "", it, this.lang);
+    else if (st.type === "build") res = grade((this.answer || []).join(" "), it, this.lang);
+    else res = { ok: this.answer === this.correctOpt };
+    this.answered++;
+    if (res.ok) this.correct++; else this.mist.push(it);
+    // SRS effect of retrieval during tests
+    if (this.mode !== "lesson" && P(this.lang).cards[it.id]) {
+      const c = P(this.lang).cards[it.id];
+      if (!res.ok) rateCard(it.id, 0); else if (c.d <= Date.now()) rateCard(it.id, 2);
+    }
+    if (this.mode === "lesson" && !res.ok && !this.retried.has(this.i)) { // mistakes come back at the end
+      this.retried.add(this.steps.length);
+      this.steps.push(st.type === "listen" ? { type: "choosePl", item: it } : st);
+    }
+    this.root.querySelectorAll(".opt").forEach(b => { if (b.dataset.v === this.correctOpt) b.classList.add("right"); else if (b.getAttribute("aria-pressed") === "true") b.classList.add("wrong"); b.disabled = true; });
+    this.root.querySelectorAll(".inp, .tok, .keys button").forEach(b => b.disabled = true);
+    const target = res.match || it.ans;
+    const praise = ["Świetnie!", "Brawo!", "Dokładnie!", "Super!", "Bene!", "Tak jest!"];
+    const isPl = st.type === "choosePl" || st.type === "listen";
+    this.fb.innerHTML = res.ok
+      ? `<h4>${praise[Math.random() * praise.length | 0]}</h4><p>${esc(isPl ? it.pl : target)} ${isPl ? "— " + esc(it.ans) : ""} ${sayBtn(it.ans)}</p>${res.note ? `<div class="note">${esc(res.note)}</div>` : ""}`
+      : `<h4>Poprawna odpowiedź:</h4><p><b>${esc(isPl ? it.pl : it.ans)}</b>${isPl ? " — " + esc(it.ans) : ""} ${sayBtn(it.ans)}</p>${this.mode === "lesson" ? `<div class="note" style="color:inherit;font-weight:400">To zadanie wróci na końcu lekcji.</div>` : ""}`;
+    this.phase = "fb";
+    this.setFoot(res.ok ? "ok" : "bad", "Dalej");
+    speak(it.ans, this.lang);
+  }
+
+  /* --- renderers --- */
+  r_tip(st) {
+    const l = st.lesson;
+    this.body.innerHTML = `<div class="kind">Zanim zaczniesz</div><div class="tipcard"><h3>${esc(l.emoji)} ${esc(l.title)}</h3>${esc(l.tip)}
+      <ul><li>${l.items.length} zwrotów do poznania</li><li>Dotknij 🔊, aby usłyszeć wymowę – powtarzaj na głos</li><li>Błędy wrócą na końcu lekcji</li></ul></div>`;
+    this.phase = "info"; this.setFoot("", "Zaczynamy");
+  }
+  r_intro(st) {
+    const it = st.item;
+    this.introduced.add(it.id); ensureCard(it.id); save();
+    this.body.innerHTML = `<div class="kind">Nowy zwrot</div><div class="big">${emo(it.emoji)}<div class="tg">${esc(it.ans)}</div><div class="plw">${esc(it.pl)}</div>
+      <div style="margin-top:14px">${sayBtn(it.ans)}${slowBtn(it.ans)}</div>
+      ${it.alts.length > 1 ? `<p style="color:var(--muted);font-size:14px;margin-top:14px">Też poprawnie: ${it.alts.slice(1).map(esc).join(" · ")}</p>` : ""}</div>`;
+    this.phase = "info"; this.setFoot("", "Dalej");
+    setTimeout(() => !this.closed && this.cur === st && speak(it.ans, this.lang), 250);
+  }
+  options(opts) {
+    const box = this.body.querySelector(".opts");
+    box.innerHTML = opts.map((o, i) => `<button type="button" class="opt" data-v="${esc(o)}" aria-pressed="false"><kbd>${i + 1}</kbd><span>${esc(o)}</span></button>`).join("");
+    box.querySelectorAll(".opt").forEach(b => b.onclick = () => {
+      if (this.phase !== "ask") return;
+      box.querySelectorAll(".opt").forEach(x => x.setAttribute("aria-pressed", x === b));
+      this.answer = b.dataset.v; this.ready(true);
+      if (this.cur.type === "choose") speak(b.dataset.v, this.lang);
+    });
+  }
+  r_choose(st) {
+    const it = st.item;
+    this.correctOpt = it.ans;
+    this.body.innerHTML = `<div class="kind">Wybierz tłumaczenie</div><div class="q">Jak powiesz: „${esc(it.pl)}”?</div><div class="opts"></div>`;
+    this.options(shuffle([it.ans, ...distractors(it, "ans", 3, this.lang)]));
+    this.setFoot("", "Sprawdź", false);
+  }
+  r_choosePl(st) {
+    const it = st.item;
+    this.correctOpt = it.pl;
+    this.body.innerHTML = `<div class="kind">Co to znaczy?</div><div class="prompt">${emo(it.emoji)}<b>${esc(it.ans)}</b>${sayBtn(it.ans)}</div><div class="opts"></div>`;
+    this.options(shuffle([it.pl, ...distractors(it, "pl", 3, this.lang)]));
+    this.setFoot("", "Sprawdź", false);
+    setTimeout(() => !this.closed && this.cur === st && speak(it.ans, this.lang), 200);
+  }
+  r_listen(st) {
+    const it = st.item;
+    this.correctOpt = it.pl;
+    this.body.innerHTML = `<div class="kind">Posłuchaj i wybierz</div><div class="big" style="padding-bottom:18px">${sayBtn(it.ans, "lg")}<div>${slowBtn(it.ans)}</div></div><div class="opts"></div>`;
+    this.options(shuffle([it.pl, ...distractors(it, "pl", 3, this.lang)]));
+    this.setFoot("", "Sprawdź", false);
+    setTimeout(() => !this.closed && this.cur === st && speak(it.ans, this.lang), 250);
+  }
+  r_type(st) {
+    const it = st.item, L = LANGS[this.lang];
+    this.body.innerHTML = `<div class="kind">Napisz ${esc(L.po)}</div><div class="prompt">${emo(it.emoji)}<b>${esc(it.pl)}</b></div>
+      <input class="inp" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" lang="${L.tts}" placeholder="Wpisz odpowiedź…" enterkeyhint="done">
+      ${L.keys.length ? `<div class="keys">${L.keys.map(k => `<button type="button" tabindex="-1">${k}</button>`).join("")}</div>` : ""}`;
+    const inp = this.body.querySelector(".inp");
+    inp.oninput = () => { this.answer = inp.value; this.ready(inp.value.trim().length > 0); };
+    this.body.querySelectorAll(".keys button").forEach(b => {
+      b.onmousedown = e => e.preventDefault();
+      b.onclick = () => { const s = inp.selectionStart ?? inp.value.length, e2 = inp.selectionEnd ?? s; inp.value = inp.value.slice(0, s) + b.textContent + inp.value.slice(e2); inp.focus(); inp.setSelectionRange(s + 1, s + 1); inp.oninput(); };
+    });
+    this.setFoot("", "Sprawdź", false);
+    setTimeout(() => { if (this.cur === st && window.matchMedia("(pointer:fine)").matches) inp.focus(); }, 50);
+  }
+  r_build(st) {
+    const it = st.item, ans = tokens(it.ans);
+    const extra = shuffle(distractors(it, "ans", 6, this.lang).flatMap(tokens)).filter(t => !ans.some(a => key(a) === key(t)));
+    const uniq = []; extra.forEach(t => { if (!uniq.some(u => key(u) === key(t))) uniq.push(t); });
+    const bank = shuffle([...ans, ...uniq.slice(0, Math.min(3, Math.max(2, 7 - ans.length)))]);
+    this.answer = [];
+    this.body.innerHTML = `<div class="kind">Ułóż zdanie</div><div class="prompt">${emo(it.emoji)}<b>${esc(it.pl)}</b></div><div class="answer"></div><div class="bank">${bank.map((t, i) => `<button type="button" class="tok" data-i="${i}">${esc(t)}</button>`).join("")}</div>`;
+    const area = this.body.querySelector(".answer"), sel = [];
+    const sync = () => { this.answer = sel.map(i => bank[i]); this.ready(sel.length > 0); };
+    this.body.querySelectorAll(".bank .tok").forEach(b => b.onclick = () => {
+      if (this.phase !== "ask") return;
+      const i = +b.dataset.i; sel.push(i); b.classList.add("used");
+      const t = document.createElement("button"); t.type = "button"; t.className = "tok"; t.textContent = bank[i];
+      t.onclick = () => { if (this.phase !== "ask") return; sel.splice(sel.indexOf(i), 1); t.remove(); b.classList.remove("used"); sync(); };
+      area.appendChild(t); sync();
+    });
+    this.setFoot("", "Sprawdź", false);
+  }
+  r_match(st) {
+    const pool = [], seenA = new Set(), seenP = new Set();
+    for (const it of shuffle(st.items)) { const a = key(it.ans), p = key(it.pl); if (seenA.has(a) || seenP.has(p)) continue; seenA.add(a); seenP.add(p); pool.push(it); if (pool.length === 5) break; }
+    const L = shuffle(pool), R = shuffle(pool);
+    this.body.innerHTML = `<div class="kind">Połącz w pary</div><div class="q">Dotknij polskiego zwrotu, a potem tłumaczenia.</div>
+      <div class="match"><div class="col">${L.map(it => `<button type="button" class="mt" data-id="${it.id}" data-s="l">${esc(it.pl)}</button>`).join("")}</div>
+      <div class="col">${R.map(it => `<button type="button" class="mt" data-id="${it.id}" data-s="r">${esc(it.ans)}</button>`).join("")}</div></div>`;
+    let selL = null, selR = null, left = pool.length, errs = 0;
+    const tryPair = () => {
+      if (!selL || !selR) return;
+      const a = selL, b = selR; selL = selR = null;
+      if (a.dataset.id === b.dataset.id) { a.className = b.className = "mt ok"; if (--left === 0) done(); }
+      else { errs++; a.className = b.className = "mt no"; setTimeout(() => { a.className = b.className = "mt"; }, 450); }
+    };
+    this.body.querySelectorAll(".mt").forEach(b => b.onclick = () => {
+      if (b.dataset.s === "l") { if (selL) selL.classList.remove("sel"); selL = b; }
+      else { if (selR) selR.classList.remove("sel"); selR = b; speak(b.textContent, this.lang); }
+      b.classList.add("sel"); tryPair();
+    });
+    const done = () => {
+      this.answered++; if (errs === 0) this.correct++;
+      this.fb.innerHTML = `<h4>${errs ? "Gotowe!" : "Bezbłędnie!"}</h4><p>${errs ? `Pomyłki: ${errs}` : "Wszystkie pary od razu."}</p>`;
+      this.phase = "fb"; this.setFoot("ok", "Dalej");
+    };
+    this.phase = "match"; this.setFoot("", "Połącz wszystkie pary", false);
+  }
+
+  finish() {
+    if (this.finished) return; this.finished = true;
+    const acc = this.answered ? this.correct / this.answered : 1, pct = Math.round(acc * 100), Pp = P(this.lang);
+    this.root.querySelector(".bar i").style.width = "100%";
+    let html = "", xp = this.correct;
+    if (this.mode === "lesson") {
+      const prev = Pp.lessons[this.lesson.id];
+      Pp.lessons[this.lesson.id] = { done: true, acc: Math.max(pct, prev ? prev.acc : 0), at: Date.now() };
+      this.lesson.items.forEach(it => ensureCard(it.id));
+      xp += prev ? 5 : 10;
+      const nx = nextLesson();
+      html = `<div class="em">${pct >= 90 ? "🏆" : "🎉"}</div><h2>Lekcja ukończona!</h2><p>${esc(this.lesson.emoji)} ${esc(this.lesson.title)}</p>
+        <div class="kpis"><div class="kpi"><b>+${xp}</b><span>XP</span></div><div class="kpi"><b>${pct}%</b><span>trafność</span></div><div class="kpi"><b>${this.lesson.items.length}</b><span>zwrotów w fiszkach</span></div></div>
+        <p>Pierwsza powtórka tych zwrotów pojawi się w fiszkach jutro – tak działa krzywa zapominania.</p>
+        ${nx && nx.exam ? `<p><b>Wszystkie lekcje etapu za Tobą – czas na test etapu!</b></p>` : ""}`;
+    } else if (this.mode === "exam") {
+      const passed = acc >= PASS, prev = Pp.stages[this.stage.id] || {};
+      Pp.stages[this.stage.id] = { passed: passed || !!prev.passed, best: Math.max(pct, prev.best || 0), at: Date.now() };
+      if (passed) this.stage.items.forEach(it => { if (!Pp.cards[it.id]) ensureCard(it.id, 3 * DAY); });
+      xp += passed ? 20 : 0;
+      html = `<div class="em">${passed ? "🏅" : "💪"}</div><h2>${passed ? "Etap zaliczony!" : "Jeszcze nie tym razem"}</h2><p>Etap ${this.stage.n}: ${esc(this.stage.title)}</p>
+        <div class="kpis"><div class="kpi"><b>${pct}%</b><span>wynik</span></div><div class="kpi"><b>${this.correct}/${this.answered}</b><span>poprawnych</span></div><div class="kpi"><b>+${xp}</b><span>XP</span></div></div>
+        <p>${passed ? (this.stage.n < course(this.lang).stages.length ? "Odblokowano kolejny etap." : "To był ostatni etap – brawo!") : `Próg zaliczenia to ${PASS * 100}%. Poćwicz z fiszkami i spróbuj ponownie.`}</p>`;
+    } else {
+      html = `<div class="em">${pct >= 80 ? "🎯" : "📚"}</div><h2>Wynik: ${this.correct}/${this.answered}</h2><p>${pct >= 80 ? "Materiał siedzi w głowie." : "Zwroty z błędami wrócą w fiszkach „Do powtórki” już za kilka minut."}</p>
+        <div class="kpis"><div class="kpi"><b>${pct}%</b><span>trafność</span></div><div class="kpi"><b>${this.mist.length}</b><span>do powtórki</span></div><div class="kpi"><b>+${xp}</b><span>XP</span></div></div>`;
+    }
+    if (this.mist.length && this.mode !== "lesson") {
+      const u = [...new Map(this.mist.map(m => [m.id, m])).values()];
+      html += `<div class="mistakes">${u.map(m => `<div><b>${esc(m.ans)}</b> ${sayBtn(m.ans)}<small>${esc(m.pl)}</small></div>`).join("")}</div>`;
+    }
+    addXP(xp); save();
+    this.body.innerHTML = `<div class="end">${html}</div>`;
+    this.phase = "end"; this.setFoot("", this.mode === "quick" ? "Wróć" : "Kontynuuj");
+    if (this.mode !== "quick") this.root.querySelector(".pills")?.remove();
+    renderHome();
+  }
+}
+
+/* ---------- starting sessions ---------- */
+const play = $("play"), ov = $("ov");
+function startLesson(l) {
+  play.hidden = false; document.body.style.overflow = "hidden";
+  mainSession = new Session({ root: play, mode: "lesson", lang: S.lang, lesson: l, title: `Etap ${l.stage.n} · ${l.title}`, steps: lessonSteps(l, S.lang), onClose: closeMain });
+}
+function startExam(s) {
+  play.hidden = false; document.body.style.overflow = "hidden";
+  mainSession = new Session({ root: play, mode: "exam", lang: S.lang, stage: s, title: `Test etapu ${s.n} · ${s.title}`, steps: testSteps(s.items, 15, S.lang), onClose: closeMain });
+}
+function closeMain() { mainSession = null; play.hidden = true; play.innerHTML = ""; document.body.style.overflow = ""; renderHome(); }
+
+function openOverlay() { ov.hidden = false; ov.dataset.lang = S.lang; document.body.style.overflow = "hidden"; }
+function closeOverlay() { ovSession = null; FC = null; ov.hidden = true; ov.innerHTML = ""; if (!mainSession) document.body.style.overflow = ""; renderHome(); }
+
+function emptyState(title, text) {
+  return `<div class="sx"><div class="sa-x"><div class="sx-top"><button type="button" class="x" aria-label="Zamknij">✕</button></div></div>
+    <div class="sx-body sa-x"><div class="empty"><div class="em">🌱</div><h3>${title}</h3><p>${text}</p></div></div>
+    <div class="sx-foot"><div class="sa-x" style="max-width:680px;margin:0 auto"><button type="button" class="btn go">Zaczynam</button></div></div></div>`;
+}
+function startFirstFromEmpty() {
+  ov.querySelector(".x").onclick = closeOverlay;
+  ov.querySelector(".go").onclick = () => { closeOverlay(); if (!mainSession) { const n = nextLesson(); if (n && !n.exam) startLesson(n); else if (n) startExam(n.exam); } };
+}
+
+function openQuickTest() {
+  if (ovSession) return;
+  openOverlay();
+  const recent = recentItems(20), due = dueItems();
+  const pool = [...new Map([...recent, ...due.slice(0, 10)].map(x => [x.id, x])).values()];
+  if (!pool.length) { ov.innerHTML = emptyState("Najpierw coś poznaj", "Test sprawdza materiał przerobiony przed chwilą. Zrób pierwszą lekcję – potem możesz go odpalić w dowolnym momencie."); return startFirstFromEmpty(); }
+  ovSession = new Session({ root: ov, mode: "quick", lang: S.lang, title: mainSession ? "Szybki test · lekcja czeka" : "Szybki test z ostatniego materiału", steps: testSteps(pool, Math.min(10, Math.max(5, pool.length)), S.lang), onClose: closeOverlay });
+}
+
+/* ---------- flashcards ---------- */
+let FC = null;
+function openCards(src) {
+  if (ovSession) return;
+  openOverlay();
+  const counts = { recent: recentItems(20).length, due: dueItems().length, all: learnedItems().length };
+  if (!counts.all) { ov.innerHTML = emptyState("Brak fiszek", "Fiszki tworzą się same z każdego zwrotu, który poznasz w lekcji. Zacznij pierwszą lekcję, a potem wracaj tu w każdej chwili."); return startFirstFromEmpty(); }
+  if (!src) src = mainSession ? "recent" : counts.due ? "due" : "recent";
+  FC = { src, dir: FC?.dir || "pl", counts, deck: [], i: 0, flip: false, seen: 0, ok: 0, again: new Set() };
+  buildDeck();
+  renderFC();
+}
+function buildDeck() {
+  const src = FC.src;
+  FC.deck = (src === "due" ? dueItems().slice(0, 30) : src === "all" ? shuffle(learnedItems()).slice(0, 30) : shuffle(recentItems(20)));
+  FC.i = 0; FC.flip = false; FC.seen = 0; FC.ok = 0; FC.again = new Set();
+}
+function renderFC() {
+  const L = LANGS[S.lang], c = FC.counts;
+  ov.innerHTML = `<div class="sx"><div class="sa-x">
+      <div class="sx-top"><button type="button" class="x" aria-label="Zamknij">✕</button><div style="flex:1"><div class="bar"><i style="width:${FC.deck.length ? FC.i / FC.deck.length * 100 : 0}%"></i></div><div class="sx-title">Fiszki${mainSession ? " · lekcja czeka" : ""}</div></div><span class="cnt">${Math.min(FC.i + 1, FC.deck.length)}/${FC.deck.length}</span></div>
+      <div class="fcopts"><div class="seg" role="group" aria-label="Źródło fiszek">
+        <button type="button" data-src="recent" aria-pressed="${FC.src === "recent"}">Ostatnie (${c.recent})</button>
+        <button type="button" data-src="due" aria-pressed="${FC.src === "due"}">Do powtórki (${c.due})</button>
+        <button type="button" data-src="all" aria-pressed="${FC.src === "all"}">Wszystkie (${c.all})</button></div>
+        <div class="fcmeta"><span>Dotknij karty, aby odwrócić</span><button type="button" class="dirbtn" id="fcDir">${FC.dir === "pl" ? `PL → ${L.flag}` : `${L.flag} → PL`}</button></div>
+      </div></div>
+    <div class="sx-body sa-x" id="fcBody"></div>
+    <div class="sx-foot"><div class="sa-x" style="max-width:680px;margin:0 auto" id="fcFoot"></div></div></div>`;
+  ov.querySelector(".x").onclick = closeOverlay;
+  ov.querySelectorAll("[data-src]").forEach(b => b.onclick = () => { FC.src = b.dataset.src; buildDeck(); renderFC(); });
+  $("fcDir").onclick = () => { FC.dir = FC.dir === "pl" ? "t" : "pl"; FC.flip = false; renderFC(); };
+  const body = $("fcBody"), foot = $("fcFoot"), it = FC.deck[FC.i];
+  if (!it) {
+    body.innerHTML = FC.deck.length
+      ? `<div class="end"><div class="em">✨</div><h2>Talia przerobiona</h2><p>Powtórzone: ${FC.seen} · zapamiętane od razu: ${FC.ok}</p><p>Kolejne powtórki zaplanowane – wrócą, gdy zaczną się zacierać.</p></div>`
+      : `<div class="empty"><div class="em">☕</div><h3>Nic tu teraz nie ma</h3><p>${FC.src === "due" ? "Brak zaległych powtórek – wszystko świeże. Wybierz „Ostatnie” lub „Wszystkie”, jeśli chcesz poćwiczyć dodatkowo." : "Wybierz inne źródło fiszek."}</p></div>`;
+    foot.innerHTML = `<div class="btnrow">${FC.deck.length ? `<button type="button" class="btn ghost" id="fcAgain">Jeszcze raz</button>` : ""}<button type="button" class="btn" id="fcClose">${mainSession ? "Wróć do lekcji" : "Zamknij"}</button></div>`;
+    $("fcClose").onclick = closeOverlay;
+    if ($("fcAgain")) $("fcAgain").onclick = () => { FC.counts = { recent: recentItems(20).length, due: dueItems().length, all: learnedItems().length }; buildDeck(); renderFC(); };
+    return;
+  }
+  const front = FC.dir === "pl"
+    ? `${emo(it.emoji)}<div class="w">${esc(it.pl)}</div><div class="s">Jak to powiesz ${esc(L.po)}?</div>`
+    : `${emo(it.emoji)}<div class="w">${esc(it.ans)}</div><div>${sayBtn(it.ans)}</div>`;
+  const back = FC.dir === "pl"
+    ? `<div class="w">${esc(it.ans)}</div><div>${sayBtn(it.ans)}${slowBtn(it.ans)}</div><div class="s">${esc(it.pl)}</div>`
+    : `<div class="w">${esc(it.pl)}</div><div class="s">${esc(it.ans)}</div><div>${sayBtn(it.ans)}</div>`;
+  body.innerHTML = `<div class="cardwrap"><div class="card ${FC.flip ? "flip" : ""}" id="fcCard" role="button" tabindex="0" aria-label="Odwróć kartę">
+    <div class="face">${front}<div class="hint">dotknij, aby odwrócić</div></div><div class="face back">${back}<div class="hint">${esc(it.stage.title)} · ${esc(it.lesson.title)}</div></div></div></div>`;
+  $("fcCard").onclick = () => flipFC();
+  if (FC.dir === "t" && !FC.flip) setTimeout(() => FC && FC.deck[FC.i] === it && speak(it.ans), 200);
+  renderFCFoot();
+}
+function renderFCFoot() {
+  const foot = $("fcFoot"), it = FC.deck[FC.i]; if (!it) return;
+  if (!FC.flip) { foot.innerHTML = `<button type="button" class="btn" id="fcFlip">Pokaż odpowiedź</button>`; $("fcFlip").onclick = flipFC; return; }
+  const card = P().cards[it.id] || { e: 2.5, i: 0, r: 0, l: 0, d: Date.now(), t: Date.now(), s: Date.now() };
+  const lbl = ["Nie pamiętam", "Trudne", "Dobrze", "Łatwe"];
+  foot.innerHTML = `<div class="rate">${lbl.map((t, q) => `<button type="button" class="r${q}" data-q="${q}">${t}<small>${q === 0 ? "za chwilę" : fmtIv(schedule(card, q))}</small></button>`).join("")}</div>`;
+  foot.querySelectorAll("[data-q]").forEach(b => b.onclick = () => rateFC(+b.dataset.q));
+}
+function flipFC() {
+  FC.flip = !FC.flip;
+  $("fcCard").classList.toggle("flip", FC.flip);
+  if (FC.flip) speak(FC.deck[FC.i].ans);
+  renderFCFoot();
+}
+function rateFC(q) {
+  const it = FC.deck[FC.i];
+  rateCard(it.id, q); FC.seen++;
+  if (q === 0 && !FC.again.has(it.id)) { FC.again.add(it.id); FC.deck.splice(Math.min(FC.deck.length, FC.i + 4), 0, it); } // see it again in this session
+  if (q >= 2) FC.ok++;
+  addXP(1);
+  FC.i++; FC.flip = false; renderFC();
+}
+
+/* ---------- home ---------- */
+function renderLangs() {
+  $("langs").innerHTML = Object.entries(LANGS).map(([k, L]) => {
+    const p = S.langs[k]; const n = p ? Object.keys(p.lessons).length : 0;
+    return `<button type="button" class="lang" data-lang="${k}" aria-pressed="${k === S.lang}"><span class="fl">${L.flag}</span>${L.name}${n ? ` <small>${n} lekcji</small>` : ""}</button>`;
+  }).join("");
+  $("langs").querySelectorAll(".lang").forEach(b => b.onclick = () => { S.lang = b.dataset.lang; save(); applyLang(); });
+}
+function applyLang() {
+  const L = LANGS[S.lang];
+  document.documentElement.style.setProperty("--accent", L.accent);
+  renderLangs(); renderHome();
+  const active = $("langs").querySelector('[aria-pressed="true"]'); active && active.scrollIntoView({ inline: "nearest", block: "nearest" });
+}
+function renderHome() {
+  const L = LANGS[S.lang], C = course(S.lang), Pp = P();
+  $("streak").textContent = streakNow();
+  $("xp").textContent = Pp.xp;
+  $("hello").textContent = L.hello;
+  const today = S.days[dayKey()] || 0;
+  $("goalTxt").textContent = `${Math.min(today, 999)} / ${DAILY_GOAL} XP dziś`;
+  $("goalBar").style.width = Math.min(100, today / DAILY_GOAL * 100) + "%";
+  const due = dueItems().length, learned = learnedItems().length, nx = nextLesson();
+  $("todayRow").innerHTML = [
+    nx ? `<button type="button" class="chipbtn hot" id="goNext">▶ ${nx.exam ? "Test etapu " + nx.exam.n : esc(nx.title)}</button>` : "",
+    due ? `<button type="button" class="chipbtn" id="goDue">🧠 Powtórki: ${due}</button>` : (learned ? `<span>🧠 Brak zaległych powtórek</span>` : ""),
+    learned ? `<span>· poznane zwroty: ${learned}/${C.all.length}</span>` : `<span>Zacznij od pierwszej lekcji – to ok. 5 minut.</span>`
+  ].join(" ");
+  if ($("goNext")) $("goNext").onclick = () => nx.exam ? startExam(nx.exam) : startLesson(nx);
+  if ($("goDue")) $("goDue").onclick = () => openCards("due");
+
+  const target = nx && !nx.exam ? nx.id : null, targetExam = nx && nx.exam ? nx.exam.id : null;
+  $("path").innerHTML = C.stages.map(s => {
+    const open = stageOpen(s), passed = stagePassed(s), done = s.lessons.filter(lessonDone).length, best = Pp.stages[s.id]?.best;
+    const rows = s.lessons.map(l => {
+      const d = lessonDone(l), o = lessonOpen(l), cls = d ? "done" : !o ? "locked" : l.id === target ? "next" : "";
+      const st = d ? `✓ ${Pp.lessons[l.id].acc}%` : !o ? "🔒" : l.id === target ? "START" : "▶";
+      return `<button type="button" class="row ${cls}" data-l="${l.id}" ${o ? "" : "disabled"}><span class="ic">${esc(l.emoji)}</span><span class="tx"><b>${l.n}. ${esc(l.title)}</b><small>${l.items.length} zwrotów${d ? " · powtórz lekcję" : ""}</small></span><span class="st">${st}</span></button>`;
+    }).join("");
+    const exam = `<button type="button" class="row exam ${passed ? "passed done" : s.id === targetExam ? "next" : !open ? "locked" : ""}" data-s="${s.id}" ${open ? "" : "disabled"}>
+      <span class="ic">${passed ? "🏅" : "🏁"}</span><span class="tx"><b>Test etapu ${s.n}</b><small>${passed ? `zaliczony · najlepszy wynik ${best}%` : done < s.lessons.length ? `15 pytań · zalicz na ${PASS * 100}% · możesz przeskoczyć etap` : `15 pytań · zalicz na ${PASS * 100}%`}${!passed && best ? ` · było ${best}%` : ""}</small></span><span class="st">${passed ? "✓" : !open ? "🔒" : "▶"}</span></button>`;
+    return `<section class="stage ${open ? "" : "locked"}"><div class="stage-h"><div><div class="stage-n">Etap ${s.n} · ${s.level}</div><h3>${esc(s.title)}</h3><p>${esc(s.desc)}</p></div><div class="stage-p">${done}/${s.lessons.length}<br>lekcji</div></div><div class="rows">${rows}${exam}</div></section>`;
+  }).join("");
+  $("path").querySelectorAll("[data-l]").forEach(b => b.onclick = () => startLesson(C.stages.flatMap(s => s.lessons).find(l => l.id === b.dataset.l)));
+  $("path").querySelectorAll("[data-s]").forEach(b => b.onclick = () => startExam(C.stages.find(s => s.id === b.dataset.s)));
+}
+
+/* ---------- global wiring ---------- */
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  if (b.dataset.act === "cards") openCards();
+  if (b.dataset.act === "test") openQuickTest();
+});
+document.addEventListener("keydown", e => {
+  if ($("info").open) return;
+  if (!ov.hidden && FC && !ovSession) {
+    if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (FC.deck[FC.i]) { if (!FC.flip) flipFC(); } }
+    else if (FC.flip && /^[1-4]$/.test(e.key)) rateFC(+e.key - 1);
+    else if (e.key === "Escape") closeOverlay();
+    return;
+  }
+  const s = !ov.hidden ? ovSession : !play.hidden ? mainSession : null;
+  if (!s) return;
+  if (e.key === "Enter") { e.preventDefault(); s.primary(); }
+  else if (e.key === "Escape") s.quit();
+  else if (s.phase === "ask" && /^[1-4]$/.test(e.key) && document.activeElement?.tagName !== "INPUT") { const o = s.root.querySelectorAll(".opt")[+e.key - 1]; o && o.click(); }
+});
+$("infoBtn").onclick = () => $("info").showModal();
+$("infoClose").onclick = () => $("info").close();
+$("resetBtn").onclick = () => { if (confirm(`Usunąć cały postęp w języku: ${LANGS[S.lang].name}?`)) { delete S.langs[S.lang]; save(); $("info").close(); applyLang(); } };
+document.addEventListener("visibilitychange", () => { if (!document.hidden && play.hidden && ov.hidden) renderHome(); });
+
+applyLang();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
+</script>
+</body>
+</html>
