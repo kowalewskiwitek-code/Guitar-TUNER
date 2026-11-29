@@ -1,0 +1,12 @@
+{
+  "name": "Poliglota – nauka języków",
+  "short_name": "Poliglota",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "pl",
+  "background_color": "#f6f2ea",
+  "theme_color": "#f6f2ea",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}
