@@ -69,6 +69,18 @@ for (const [u, f] of Object.entries(feeds)) {
   if (!f.ok && p && p.ok && p.at && Date.now() - p.at < 12 * 3600e3) feeds[u] = { ...p, stale: f.err };
 }
 writeFileSync(out, JSON.stringify({ generatedAt: Date.now(), feeds }));
+
+// Gotowe nagłówki dla najprostszego skrótu iOS (pobierz plik → pokaż powiadomienie → mów tekst).
+const nameOf = u => (ctx.CATALOG.find(c => c.type === "rss" && c.url === u) || {}).name || new URL(u).hostname;
+const when = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit" }).format(new Date());
+const seenT = new Set(), lines = [];
+for (const u of ctx.DEFAULT_SOURCES.filter(s => /^https?:/.test(s))) {
+  const f = feeds[u]; if (!f || !f.ok) continue;
+  const src = nameOf(u).replace(/ · (Najnowsze|Wszystkie|Wiadomości z kraju|Wiadomości)$/, "");
+  const top = [...f.items].sort((a, b) => b.t - a.t).filter(i => !seenT.has(i.title)).slice(0, 2);
+  for (const i of top) { seenT.add(i.title); lines.push(`• ${src}: ${i.title}`); }
+}
+writeFileSync(out.replace(/feeds\.json$/, "naglowki.txt"), `Prasówka ${when}\n${lines.join("\n")}\n`);
 const bad = Object.entries(feeds).filter(([, f]) => !f.ok || f.stale);
 console.log(`OK ${urls.length - bad.length}/${urls.length}`);
 for (const [u, f] of bad) console.log(f.stale ? `  ~ ${u} — ${f.stale} (zostają newsy z ${new Date(f.at).toISOString()})` : `  ✗ ${u} — ${f.err}`);
