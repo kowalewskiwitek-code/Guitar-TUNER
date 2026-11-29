@@ -1,0 +1,17 @@
+name: Prasówka – test adresów (tymczasowe)
+on:
+  push:
+    branches: [claude/ios-rss-x-notifications-t7dyzr]
+    paths: [".github/scripts/newsy-probe.mjs", ".github/workflows/newsy-probe.yml"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node .github/scripts/newsy-probe.mjs "https://tvn24.pl,https://tvn24.pl/polska,https://tvn24.pl/kultura-i-styl,https://archiwumosiatynskiego.pl,https://wiadomosci.gazeta.pl/wiadomosci/0,0.html,https://www.gazeta.pl/0,0.html,https://wyborcza.pl/0,0.html,https://wyborcza.pl/kultura,https://wiadomosci.onet.pl/kraj,https://www.polityka.pl,https://www.tokfm.pl,https://www.dwutygodnik.com,https://rss.gazeta.pl" "https://tvn24.pl/najwazniejsze.xml,https://tvn24.pl/polska.xml,https://tvn24.pl/najnowsze.xml,https://rss.gazeta.pl/pub/rss/wiadomosci_kraj.htm,https://rss.gazeta.pl/pub/rss/wiadomosci.xml,https://rss.gazeta.pl/pub/rss/najnowsze_wyborcza.xml,https://wiadomosci.onet.pl/kraj.feed,https://wiadomosci.onet.pl/.feed,https://www.polityka.pl/rss.xml,https://www.polityka.pl/rss/1,https://www.tokfm.pl/pub/rss/tokfmpl_wydarzenia.xml,https://archiwumosiatynskiego.pl/feed,https://archiwumosiatynskiego.pl/?feed=rss2"
