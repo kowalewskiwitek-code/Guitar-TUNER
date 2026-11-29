@@ -42,6 +42,9 @@ header { display: flex; justify-content: space-between; align-items: center; }
 .brand { font-weight: 700; letter-spacing: .28em; font-size: 13px; color: var(--dim); }
 .status { font-family: var(--mono); font-size: 11px; color: var(--dim); letter-spacing: .08em; text-transform: uppercase; }
 .status.on { color: var(--green); }
+.hdr-r { display: flex; align-items: center; gap: 10px; }
+.lvl { width: 56px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.lvl i { display: block; height: 100%; width: 0; background: var(--green); transition: width .08s; }
 
 .readout { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 8px; }
 .flat, .sharp { font-size: 22px; color: var(--line); font-weight: 700; transition: color .15s; }
@@ -95,8 +98,11 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 </head>
 <body>
 <header>
-  <div class="brand">STROIK</div>
-  <div class="status" id="status">mikrofon wył.</div>
+  <div class="brand">STROIK <span style="opacity:.5">v2</span></div>
+  <div class="hdr-r">
+    <div class="lvl" aria-hidden="true"><i id="lvl"></i></div>
+    <div class="status" id="status">mikrofon wył.</div>
+  </div>
 </header>
 
 <div class="readout">
@@ -185,7 +191,7 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
   });
 
   // ---------- pitch detection (McLeod Pitch Method on 2x-decimated signal) ----------
-  let ctx, analyser, buf, dec, nsdf, sr2;
+  let ctx, analyser, buf, dec, nsdf, sr2, micStream, level = 0;
   const W = 1024;          // correlation window (decimated samples)
   const MIN_F = 38, MAX_F = 1400;
 
@@ -198,7 +204,8 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
     let rms = 0;
     for (let i = 0; i < dec.length; i++) { dec[i] -= mean; rms += dec[i] * dec[i]; }
     rms = Math.sqrt(rms / dec.length);
-    if (rms < 0.006) return null;
+    level = rms;
+    if (rms < 0.0015) return null;
 
     const maxLag = Math.min(Math.floor(sr2 / MIN_F), dec.length - W - 1);
     const minLag = Math.max(2, Math.floor(sr2 / MAX_F));
@@ -220,7 +227,7 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
       }
     }
     if (bestT > 0) { peaks.push(bestT); if (best > globalMax) globalMax = best; }
-    if (!peaks.length || globalMax < 0.72) return null;
+    if (!peaks.length || globalMax < 0.6) return null;
     const thr = 0.9 * globalMax;
     let T = -1;
     for (const p of peaks) if (nsdf[p] >= thr && p >= minLag) { T = p; break; }
@@ -244,6 +251,9 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
   function process(now) {
     const r = detect();
+    const pct = Math.min(100, Math.round(Math.sqrt(level / 0.2) * 100));
+    $("lvl").style.width = pct + "%";
+    $("status").textContent = r ? "nasłuch" : (level < 0.0015 ? "cisza" : "szum");
     if (!r) {
       if (now - lastGood > 1500) { display.active = false; display.midi = null; hist.length = 0; shownMidi = null; }
       else display.active = false;
@@ -400,20 +410,36 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 
   $("start").addEventListener("click", async () => {
     $("err").hidden = true;
+    // Create the context inside the tap (iOS requires a user gesture), but let it run at the device rate.
+    try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch (e) {}
     try {
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
-      });
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+        });
+      } catch (e) {
+        if (e && (e.name === "NotAllowedError" || e.name === "SecurityError")) throw e;
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      }
+      // iOS can change the hardware rate when the mic opens; a context made before that may stay silent.
+      if (ctx && ctx.state === "closed") ctx = null;
+      if (ctx) {
+        const trackRate = micStream.getAudioTracks()[0]?.getSettings?.().sampleRate;
+        if (trackRate && trackRate !== ctx.sampleRate) { try { await ctx.close(); } catch (e) {} ctx = null; }
+      }
+      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
       await ctx.resume();
-      const src = ctx.createMediaStreamSource(stream);
+      const src = ctx.createMediaStreamSource(micStream);
       const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 30;
       analyser = ctx.createAnalyser(); analyser.fftSize = 4096; analyser.smoothingTimeConstant = 0;
-      src.connect(hp); hp.connect(analyser);
+      // Safari only pulls audio through nodes that reach the output, so route to a muted gain.
+      const mute = ctx.createGain(); mute.gain.value = 0;
+      src.connect(hp); hp.connect(analyser); analyser.connect(mute); mute.connect(ctx.destination);
       buf = new Float32Array(analyser.fftSize);
       dec = new Float32Array(analyser.fftSize / 2);
       sr2 = ctx.sampleRate / 2;
       nsdf = new Float32Array(Math.floor(sr2 / MIN_F) + 2);
+      ctx.onstatechange = () => { if (ctx.state !== "running") $("status").textContent = "dotknij ekranu"; };
       $("start").hidden = true;
       $("status").textContent = "nasłuch"; $("status").classList.add("on");
       keepAwake();
@@ -421,9 +447,13 @@ button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
       $("err").hidden = false;
       $("err").textContent = location.protocol !== "https:" && location.hostname !== "localhost"
         ? "Mikrofon działa tylko na stronie https://. Otwórz tuner z adresu https."
-        : "Brak dostępu do mikrofonu. Włącz go w Ustawienia → Safari → Mikrofon i spróbuj ponownie.";
+        : (e && e.name === "NotAllowedError")
+          ? "Brak zgody na mikrofon. Ustawienia → Safari → Mikrofon → Zezwalaj, potem odśwież stronę."
+          : "Nie udało się uruchomić mikrofonu (" + ((e && e.name) || "błąd") + "). Odśwież stronę i spróbuj ponownie.";
     }
   });
+  // iOS suspends audio after calls/Siri/background; any tap brings it back.
+  document.addEventListener("pointerdown", () => { if (ctx && ctx.state !== "running") ctx.resume(); });
 
   resize();
   requestAnimationFrame(loop);
