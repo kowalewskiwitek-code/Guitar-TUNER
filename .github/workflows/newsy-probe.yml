@@ -8,11 +8,10 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-save --no-package-lock @mozilla/readability@0.5.0 jsdom@24.1.3
       - run: node .github/scripts/newsy-probe.mjs
