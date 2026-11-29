@@ -188,14 +188,27 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
     </div>
 
     <div class="card">
-      <h3>Krok 1 · Skopiuj listę kanałów</h3>
+      <h3>Wariant A · Najprostszy skrót (3 akcje)</h3>
+      <p style="margin-top:0">Serwer co ok. 20 minut przygotowuje gotowe nagłówki z głównych portali (TVN24, Polsat News, OKO.press, Fundacja Batorego, Gazeta.pl, Wyborcza, Onet). Skrót tylko je pobiera — nic nie trzeba wklejać ani aktualizować. <b>Najlepszy do wysłania znajomym.</b></p>
+      <ol>
+        <li><span class="act">Pobierz zawartość adresu URL</span> — adres:<br><code id="digestUrl" style="word-break:break-all"></code></li>
+        <li><span class="act">Pokaż powiadomienie</span> — treść: <i>Zawartość adresu URL</i> (tytuł zostaw pusty albo wpisz „Prasówka”).</li>
+        <li><i>(opcjonalnie)</i> <span class="act">Mów tekst</span> — wejście: <i>Zawartość adresu URL</i>, język: polski.</li>
+      </ol>
+      <div class="row"><button class="btn primary" id="copyDigest">Kopiuj adres</button></div>
+      <p>Potem ustaw godziny — <b>Krok 3</b> niżej.</p>
+    </div>
+
+    <h2 class="sec" style="font-size:19px">Wariant B · Skrót z Twoimi własnymi źródłami</h2>
+    <div class="card">
+      <h3>Krok B1 · Skopiuj listę kanałów</h3>
       <p style="margin-top:0">To są adresy wszystkich włączonych źródeł RSS<span id="xInList"></span>. Po każdej zmianie źródeł skopiuj listę ponownie i podmień ją w skrócie.</p>
       <textarea class="copybox" id="feedList" readonly></textarea>
       <div class="row"><button class="btn primary" id="copyList">Kopiuj listę</button></div>
     </div>
 
     <div class="card">
-      <h3>Krok 2 · Zbuduj skrót „Prasówka”</h3>
+      <h3>Krok B2 · Zbuduj skrót „Prasówka”</h3>
       <p style="margin-top:0">Otwórz <b>Skróty</b> → kartę <b>Skróty</b> → <b>+</b>. Nazwij go <b>Prasówka</b> i dodaj kolejno akcje (wyszukuj je w polu „Szukaj akcji”):</p>
       <ol>
         <li><span class="act">Tekst</span> — wklej skopiowaną listę.</li>
@@ -211,7 +224,7 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
     </div>
 
     <div class="card">
-      <h3>Krok 3 · Automatyzacje o stałych porach</h3>
+      <h3>Krok 3 · Automatyzacje o stałych porach (oba warianty)</h3>
       <ol>
         <li>Skróty → karta <b>Automatyzacja</b> → <b>+</b> (lub „Nowa automatyzacja”).</li>
         <li><b>Pora dnia</b> → ustaw <b id="t0">07:00</b>, <b>Codziennie</b>.</li>
@@ -237,11 +250,12 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
     </div>
 
     <div class="card">
-      <h3>Udostępnij przyjacielowi</h3>
+      <h3>Udostępnij znajomemu</h3>
       <ol>
-        <li><b>Aplikacja:</b> wyślij link poniżej. Przyjaciel otwiera go w Safari → <b>Udostępnij</b> → <b>Do ekranu początkowego</b>.</li>
-        <li><b>Twoje źródła:</b> przycisk „Wyślij zestaw” tworzy link, który po otwarciu wczytuje Twój zestaw kanałów.</li>
-        <li><b>Skrót:</b> w Skrótach przytrzymaj „Prasówka” → <b>Udostępnij</b> → <b>Kopiuj łącze iCloud</b>. Automatyzacje (godziny) przyjaciel ustawia sam — Krok 3.</li>
+        <li><b>Skrót:</b> w aplikacji Skróty przytrzymaj swój skrót „Prasówka” → <b>Udostępnij</b> → <b>Kopiuj łącze iCloud</b> i wyślij link. Znajomy stuka link → <b>Dodaj skrót</b>. Najlepiej udostępniać skrót z <b>Wariantu A</b> — u znajomego działa od razu.</li>
+        <li><b>Godziny:</b> automatyzacji nie da się udostępnić — znajomy ustawia je sam (Krok 3, ok. 2 minuty).</li>
+        <li><b>Aplikacja:</b> przycisk „Udostępnij aplikację” wysyła link z krótką instrukcją. Znajomy otwiera go w Safari → <b>Udostępnij</b> → <b>Do ekranu początkowego</b>.</li>
+        <li><b>Twoje źródła:</b> „Wyślij zestaw źródeł” tworzy link, który wczytuje u znajomego Twój zestaw kanałów.</li>
       </ol>
       <div class="row"><button class="btn primary" id="shareApp">Udostępnij aplikację</button><button class="btn" id="shareSrc2">Wyślij zestaw źródeł</button></div>
     </div>
@@ -718,7 +732,11 @@ async function share(data, fallbackText) {
   if (navigator.share) { try { await navigator.share(data); return; } catch (e) { if (e.name === "AbortError") return; } }
   copy(fallbackText, "Skopiowano link");
 }
-$("shareApp").onclick = () => share({ title: "Prasówka", text: "Prasówka — newsy z RSS i X. Otwórz w Safari i dodaj do ekranu początkowego.", url: appUrl() }, appUrl());
+const SHARE_TEXT = "Prasówka — newsy z TVN24, Polsatu, OKO.press, Wyborczej, Onetu i innych. Otwórz link w Safari → Udostępnij → Do ekranu początkowego. W aplikacji, w zakładce „Powiadomienia”, jest instrukcja skrótu, który o 7:00, 12:00, 17:00 i 19:30 pokazuje nagłówki na zablokowanym ekranie.";
+$("shareApp").onclick = () => share({ title: "Prasówka", text: SHARE_TEXT, url: appUrl() }, SHARE_TEXT + "\n" + appUrl());
+const DIGEST_URL = "https://raw.githubusercontent.com/kowalewskiwitek-code/Guitar-TUNER/newsy-data/naglowki.txt";
+$("digestUrl").textContent = DIGEST_URL;
+$("copyDigest").onclick = () => copy(DIGEST_URL, "Skopiowano adres — wklej go w akcji „Pobierz zawartość adresu URL”");
 $("shareSrc").onclick = $("shareSrc2").onclick = () => { const u = appUrl() + "#z=" + packSources(); share({ title: "Moje źródła w Prasówce", url: u }, u); };
 function importFromHash() {
   const m = location.hash.match(/^#z=([\w-]+)/); if (!m) return;
