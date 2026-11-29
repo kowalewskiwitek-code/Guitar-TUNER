@@ -140,6 +140,23 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
 .addbtn[disabled] { background: var(--chip); color: var(--dim); }
 .peek { font-size: 12.5px; color: var(--accent); font-weight: 600; text-decoration: none; flex: none; }
 
+/* reader */
+.reader .sheet-head { gap: 8px; }
+.reader .rbtns { display: flex; gap: 8px; }
+.reader a.btn { text-decoration: none; }
+.reader .results { padding-top: 4px; }
+.art-meta { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+.art-meta .src { color: var(--accent); font-weight: 700; }
+.art-title { font-family: var(--serif); font-size: 27px; line-height: 1.2; margin: 6px 0 14px; }
+.art { font-family: var(--serif); font-size: 18.5px; line-height: 1.6; overflow-wrap: anywhere; }
+.art p { margin: 0 0 1em; }
+.art h2, .art h3, .art h4 { font-family: var(--sans); line-height: 1.3; margin: 1.3em 0 .5em; }
+.art img { max-width: 100%; height: auto; border-radius: 8px; display: block; margin: 8px 0; }
+.art figure { margin: 1em 0; }
+.art figcaption { font-family: var(--sans); font-size: 13px; color: var(--dim); }
+.art blockquote { margin: 1em 0; padding-left: 14px; border-left: 3px solid var(--accent); color: var(--dim); }
+.art a { color: var(--accent); }
+.art-note { font-family: var(--sans); font-size: 14px; color: var(--dim); background: var(--chip); border-radius: 12px; padding: 12px 14px; margin: 12px 0; line-height: 1.45; }
 .toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; z-index: 30; max-width: calc(100% - 32px); text-align: center; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .spin svg { animation: spin 1s linear infinite; }
@@ -261,6 +278,12 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
     </div>
 
     <div class="card">
+      <h3>Czytnik bez reklam</h3>
+      <label style="display:flex;gap:10px;align-items:center;font-size:15px"><input type="checkbox" id="readerOn" style="width:20px;height:20px"> Otwieraj artykuły w czytniku Prasówki</label>
+      <p style="font-size:13px;color:var(--dim)">Czytnik pobiera artykuł i pokazuje sam tekst i zdjęcia — bez reklam, wyskakujących okienek i banerów o ciasteczkach. Artykuły płatne pokażą tylko początek; wtedy stuknij „Oryginał ↗”. Strony pobierane są przez te same publiczne pośredniki co kanały, więc widzą one adres czytanego artykułu.</p>
+    </div>
+
+    <div class="card">
       <h3>Zaawansowane</h3>
       <label class="field" for="proxy">Sposób pobierania kanałów w aplikacji</label>
       <select class="inp" id="proxy">
@@ -284,6 +307,13 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
   <div class="sheet-head"><h2 id="sheetTitle">Dodaj treści</h2><button class="btn" id="addClose">Gotowe</button></div>
   <div class="search"><input class="inp" id="q" type="search" placeholder="Wpisz np. „oko”, „tvn”, „kultura”, @konto lub adres strony" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div>
   <div class="results" id="results"></div>
+</div>
+
+<div class="scrim" id="rScrim" hidden></div>
+<div class="sheet reader" id="reader" hidden role="dialog" aria-modal="true" aria-label="Czytnik artykułu">
+  <div class="sheet-head"><button class="btn" id="rClose">‹ Wróć</button>
+    <div class="rbtns"><button class="btn" id="rSpeak" aria-label="Czytaj na głos">🔊</button><a class="btn" id="rOrig" href="#" target="_blank" rel="noopener">Oryginał ↗</a></div></div>
+  <div class="results" id="rBody"></div>
 </div>
 
 <div class="toast" id="toast" hidden></div>
@@ -556,7 +586,12 @@ $("list").addEventListener("click", e => {
     save(); renderNews(); return;
   }
   const a = e.target.closest("[data-open]");
-  if (a) { markRead(shown[a.dataset.open]); setTimeout(renderNews, 400); }
+  if (a) {
+    const it = shown[a.dataset.open];
+    markRead(it);
+    if (S.reader !== false && /^https?:/.test(it.link) && !/(^|\.)(x|twitter)\.com\//.test(new URL(it.link).hostname + "/")) { e.preventDefault(); openReader(it); }
+    setTimeout(renderNews, 400);
+  }
 });
 $("search").addEventListener("input", renderNews);
 $("markAll").addEventListener("click", () => { shown.forEach(i => readSet.add(itemKey(i))); S.read = [...readSet].slice(-1500); save(); renderNews(); toast("Oznaczono jako przeczytane"); });
@@ -602,11 +637,13 @@ function renderGuide() {
   $("perSrc").value = String(S.perSource);
   if (document.activeElement !== $("xBridge")) $("xBridge").value = S.xBridge;
   $("proxy").value = S.proxy;
+  $("readerOn").checked = S.reader !== false;
 }
 $("times").addEventListener("change", e => { const i = e.target.dataset.ti; if (i == null || !e.target.value) return; S.times[i] = e.target.value; save(); renderEdition(); renderGuide(); });
 $("perSrc").addEventListener("change", e => { S.perSource = +e.target.value; save(); renderNews(); renderGuide(); });
 $("xBridge").addEventListener("change", e => { S.xBridge = e.target.value.trim(); save(); renderGuide(); renderSources(); refresh(); });
 $("proxy").addEventListener("change", e => { S.proxy = e.target.value; save(); });
+$("readerOn").addEventListener("change", e => { S.reader = e.target.checked; save(); });
 $("copyList").addEventListener("click", () => copy($("feedList").value, "Skopiowano listę — wklej ją w akcji „Tekst”"));
 $("reset").addEventListener("click", () => { if (!confirm("Przywrócić domyślny zestaw źródeł?")) return; S.sources = DEFAULT_SOURCES.map(fromSpec); save(); renderSources(); refresh(); });
 
@@ -702,24 +739,119 @@ async function addOne(s) {
   save(); renderSources(); renderNews();
 }
 
+/* ---------- reader (bez reklam) ---------- */
+let readabilityP = null;
+function loadReadability() {
+  if (window.Readability) return Promise.resolve();
+  return readabilityP ||= new Promise((res, rej) => {
+    const sc = document.createElement("script"); sc.src = "readability.js";
+    sc.onload = res; sc.onerror = () => { readabilityP = null; rej(new Error("nie wczytano czytnika")); };
+    document.head.appendChild(sc);
+  });
+}
+const absUrl = (u, base) => { try { const x = new URL(u, base); return /^https?:$/.test(x.protocol) ? x.href : ""; } catch { return ""; } };
+// Przepisuje treść artykułu na bezpieczny HTML: tylko lista dozwolonych znaczników, bez skryptów, stylów i atrybutów.
+const KEEP = new Set(["P", "H1", "H2", "H3", "H4", "UL", "OL", "LI", "BLOCKQUOTE", "STRONG", "EM", "B", "I", "A", "IMG", "FIGURE", "FIGCAPTION", "BR", "PRE", "CODE"]);
+const DROP = /^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|FORM|INPUT|BUTTON|SELECT|TEXTAREA|SVG|NOSCRIPT|TEMPLATE|VIDEO|AUDIO|CANVAS)$/;
+function sanitizeArticle(html, base) {
+  const src = new DOMParser().parseFromString(html, "text/html");
+  const out = document.createElement("div");
+  (function walk(from, to) {
+    for (const n of from.childNodes) {
+      if (n.nodeType === 3) { to.appendChild(document.createTextNode(n.textContent)); continue; }
+      if (n.nodeType !== 1 || DROP.test(n.tagName)) continue;
+      if (!KEEP.has(n.tagName)) { walk(n, to); continue; }
+      const el = document.createElement(n.tagName === "H1" ? "H2" : n.tagName);
+      if (n.tagName === "A") { const h = absUrl(n.getAttribute("href"), base); if (h) { el.href = h; el.target = "_blank"; el.rel = "noopener"; } }
+      if (n.tagName === "IMG") {
+        const s = absUrl(n.getAttribute("src") || n.getAttribute("data-src") || "", base);
+        if (!s || /\.svg(\?|$)|pixel|tracking|1x1/i.test(s)) continue;
+        el.src = s; el.alt = n.getAttribute("alt") || ""; el.loading = "lazy"; el.referrerPolicy = "no-referrer";
+      }
+      walk(n, el); to.appendChild(el);
+    }
+  })(src.body, out);
+  return out;
+}
+// Usuwa przed analizą bloki reklam, banery zgód, newslettery i „polecane” (po klasie/id/roli i krótkich etykietach).
+const CLUTTER = /(^|[\s_-])(ad|ads|adv|advert|advertisement|reklama|reklamy|banner|baner|promo|sponsor|sponsored|cookie|cookies|consent|rodo|gdpr|newsletter|related|recommended|polecane|popular|share|social|paywall-?prompt|outbrain|taboola|dfp|gpt)([\s_-]|\d|$)/i;
+function stripClutter(doc) {
+  doc.querySelectorAll("[class], [id], [role], [aria-label], [data-ad], [data-advert]").forEach(el => {
+    if (!el.isConnected || el.tagName === "BODY" || el.tagName === "HTML" || el.tagName === "ARTICLE" || el.tagName === "MAIN") return;
+    const sig = [el.className && el.className.baseVal === undefined ? el.className : "", el.id, el.getAttribute("role"), el.getAttribute("aria-label")].join(" ");
+    if (el.hasAttribute("data-ad") || el.hasAttribute("data-advert") || CLUTTER.test(sig) || /^(complementary|banner|dialog|alertdialog)$/.test(el.getAttribute("role") || "")) el.remove();
+  });
+  doc.querySelectorAll("div, span, p, aside, section").forEach(el => {
+    if (el.isConnected && /^\s*(reklama|advertisement|ogłoszenie|materiał sponsorowany)\b/i.test(el.textContent) && el.textContent.length < 120) el.remove();
+  });
+}
+let readerToken = 0, readerText = "";
+function readerHead(it) {
+  return `<div class="art-meta"><span class="src">${esc(it.srcName)}</span> · ${esc(ago(it.t))}</div><h1 class="art-title">${esc(it.title)}</h1>`;
+}
+async function openReader(it) {
+  const tok = ++readerToken;
+  stopSpeech();
+  readerText = "";
+  $("rOrig").href = safeUrl(it.link);
+  $("rBody").innerHTML = readerHead(it) + `<p class="art-note">Wczytuję artykuł bez reklam…</p>`;
+  $("rScrim").hidden = $("reader").hidden = false;
+  $("rBody").scrollTop = 0;
+  try {
+    const [, html] = await Promise.all([loadReadability(), fetchRaw(it.link, t => t.length > 500 && /<(html|body|p)[\s>]/i.test(t))]);
+    if (tok !== readerToken) return;
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const baseEl = doc.createElement("base"); baseEl.href = it.link; doc.head.prepend(baseEl);
+    stripClutter(doc);
+    const art = new Readability(doc, { charThreshold: 300 }).parse();
+    const text = (art?.textContent || "").replace(/\s+/g, " ").trim();
+    if (text.length < 300) throw new Error("za mało treści");
+    const body = sanitizeArticle(art.content, it.link);
+    readerText = [it.title, ...[...body.querySelectorAll("p, h2, h3, li, blockquote")].map(e => e.textContent.trim())].filter(Boolean).join("\n");
+    $("rBody").innerHTML = readerHead(it);
+    const wrap = document.createElement("div"); wrap.className = "art"; wrap.append(...body.childNodes);
+    $("rBody").appendChild(wrap);
+    if (text.length < 1500) $("rBody").insertAdjacentHTML("beforeend", `<p class="art-note">To może być tylko początek artykułu (np. treść płatna). Całość: stuknij „Oryginał ↗” u góry.</p>`);
+  } catch (e) {
+    if (tok !== readerToken) return;
+    readerText = it.title + ". " + (it.desc || "");
+    $("rBody").innerHTML = readerHead(it) + (it.desc ? `<div class="art"><p>${esc(it.desc)}</p></div>` : "")
+      + `<p class="art-note">Nie udało się pobrać czystej wersji artykułu — strona blokuje pobieranie albo treść jest płatna.</p>`
+      + `<a class="btn primary" href="${esc(safeUrl(it.link))}" target="_blank" rel="noopener" style="text-decoration:none">Otwórz oryginał ↗</a>`;
+  }
+}
+function closeReader() { readerToken++; stopSpeech(); $("rScrim").hidden = $("reader").hidden = true; }
+$("rClose").onclick = $("rScrim").onclick = closeReader;
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("reader").hidden) closeReader(); });
+$("rSpeak").onclick = () => {
+  if (speaking) return stopSpeech();
+  if (!readerText) return toast("Poczekaj, aż artykuł się wczyta");
+  speakParts(readerText.split("\n"));
+};
+
 /* ---------- read aloud ---------- */
 let speaking = false;
 function pickVoice() { const v = speechSynthesis.getVoices(); return v.find(x => /^pl/i.test(x.lang) && /enhanced|premium|zosia|ewa|krzysztof/i.test(x.name)) || v.find(x => /^pl/i.test(x.lang)); }
-$("speak").addEventListener("click", () => {
+function setSpeakUi(on) { speaking = on; $("speak").querySelector("span").textContent = on ? "Zatrzymaj" : "Odczytaj"; $("rSpeak").textContent = on ? "⏹" : "🔊"; }
+function stopSpeech() { if ("speechSynthesis" in window) speechSynthesis.cancel(); setSpeakUi(false); }
+function speakParts(parts) {
   if (!("speechSynthesis" in window)) return toast("Ta przeglądarka nie umie czytać na głos");
-  if (speaking) { speechSynthesis.cancel(); return; }
+  const voice = pickVoice();
+  speechSynthesis.cancel();
+  parts = parts.filter(p => p && p.trim());
+  parts.forEach((p, idx) => {
+    const u = new SpeechSynthesisUtterance(p); u.lang = "pl-PL"; if (voice) u.voice = voice; u.rate = 1.02;
+    if (idx === 0) u.onstart = () => setSpeakUi(true);
+    if (idx === parts.length - 1) u.onend = u.onerror = () => setSpeakUi(false);
+    speechSynthesis.speak(u);
+  });
+}
+$("speak").addEventListener("click", () => {
+  if (speaking) return stopSpeech();
   const items = visibleItems().slice(0, 12);
   if (!items.length) return toast("Brak newsów do odczytania");
   const { cur } = currentEdition();
-  const parts = [`Prasówka, wydanie ${hhmm(cur)}.`, ...items.map(i => `${i.srcName.replace(/·/g, ",")}. ${i.title}.`)];
-  const voice = pickVoice();
-  speechSynthesis.cancel();
-  parts.forEach((p, idx) => {
-    const u = new SpeechSynthesisUtterance(p); u.lang = "pl-PL"; if (voice) u.voice = voice; u.rate = 1.02;
-    if (idx === 0) u.onstart = () => { speaking = true; $("speak").querySelector("span").textContent = "Zatrzymaj"; };
-    if (idx === parts.length - 1) u.onend = u.onerror = () => { speaking = false; $("speak").querySelector("span").textContent = "Odczytaj"; };
-    speechSynthesis.speak(u);
-  });
+  speakParts([`Prasówka, wydanie ${hhmm(cur)}.`, ...items.map(i => `${i.srcName.replace(/·/g, ",")}. ${i.title}.`)]);
 });
 
 /* ---------- sharing ---------- */
