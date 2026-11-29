@@ -74,6 +74,7 @@ header.mast { padding: 14px 0 10px; border-bottom: 3px double var(--ink); margin
 .item .txt { flex: 1; min-width: 0; }
 .item .meta { font-size: 11.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .item .src { color: var(--accent); font-weight: 700; }
+.item .ready { font-size: 11px; letter-spacing: 0; }
 .item .new { background: var(--accent); color: var(--accent-ink); border-radius: 4px; padding: 1px 5px; font-size: 10px; }
 .item h3 { font-family: var(--serif); font-size: 18.5px; line-height: 1.25; margin: 4px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 .item p { font-size: 14px; line-height: 1.4; color: var(--dim); margin: 5px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -349,7 +350,7 @@ function hostName(u) { try { return new URL(u).hostname.replace(/^www\./, ""); }
 const srcKey = s => s.type === "x" ? "x:" + s.handle.toLowerCase() : s.type + ":" + s.url;
 
 let S = load() || { sources: DEFAULT_SOURCES.map(fromSpec), times: DEFAULT_TIMES.slice(), perSource: 3, xBridge: "", proxy: "auto", cache: [], status: {}, lastVisit: 0, fetchedAt: 0 };
-S.status ||= {}; S.cache ||= []; S.times ||= DEFAULT_TIMES.slice(); S.read ||= []; S.saved ||= [];
+S.status ||= {}; S.cache ||= []; S.times ||= DEFAULT_TIMES.slice(); S.read ||= []; S.saved ||= []; S.via ||= {};
 // Popraw adresy kanałów, które zmieniły się w katalogu (i usuń martwe), bez dublowania źródeł.
 (function migrate() {
   const out = [], seen = new Set();
@@ -400,8 +401,26 @@ function decode(buf, ctype) {
   try { return new TextDecoder(enc.toLowerCase()).decode(buf); } catch { return new TextDecoder("utf-8").decode(buf); }
 }
 // Pobiera adres jednocześnie bezpośrednio i przez pośredników — wygrywa najszybsza poprawna odpowiedź.
+// Pamięta, która droga (bezpośrednio / który pośrednik) działa dla danego portalu, i próbuje jej najpierw.
+const hostOf = u => { try { return new URL(u).hostname; } catch { return ""; } };
+async function tryRoute(i, url, accept, ms) {
+  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(PROXIES[i](url), { signal: ctl.signal, cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const text = decode(await r.arrayBuffer(), r.headers.get("content-type") || "");
+    if (!accept(text)) throw new Error("to nie jest kanał RSS");
+    return text;
+  } finally { clearTimeout(tm); }
+}
 async function fetchRaw(url, accept) {
-  const ids = S.proxy === "direct" ? [0] : [...PROXIES.keys()];
+  const host = hostOf(url);
+  let ids = S.proxy === "direct" ? [0] : [...PROXIES.keys()];
+  const pref = S.via[host];
+  if (pref != null && ids.includes(pref)) {
+    try { return await tryRoute(pref, url, accept, 5000); } catch { ids = ids.filter(i => i !== pref); }
+  }
+  if (!ids.length) throw new Error("brak połączenia");
   const ctls = ids.map(() => new AbortController());
   const tm = setTimeout(() => ctls.forEach(c => c.abort()), 9000);
   try {
@@ -411,9 +430,11 @@ async function fetchRaw(url, accept) {
       const text = decode(await r.arrayBuffer(), r.headers.get("content-type") || "");
       if (!accept(text)) throw new Error("to nie jest kanał RSS");
       ctls.forEach((c, j) => j !== k && c.abort());
+      if (S.via[host] !== i) { S.via[host] = i; save(); }
       return text;
     }));
   } catch (e) {
+    if (S.via[host] === pref) { delete S.via[host]; save(); }
     throw new Error(e instanceof AggregateError ? (e.errors.find(x => /RSS|HTTP/.test(x.message))?.message || "brak połączenia") : e.message);
   } finally { clearTimeout(tm); }
 }
@@ -517,6 +538,7 @@ async function refresh() {
   $("refresh").classList.remove("spin");
   $("status").textContent = list.length ? `Zaktualizowano ${hhmm(new Date())} · ${okCount}/${list.length} źródeł OK` : "Brak włączonych źródeł RSS.";
   renderNews(); renderSources();
+  setTimeout(prefetchArticles, 300);
 }
 
 /* ---------- render: news ---------- */
@@ -562,7 +584,7 @@ function renderNews() {
   $("list").innerHTML = shown.length ? shown.map((i, k) => `
     <li class="item${isRead(i) ? " read" : ""}"><a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener" data-open="${k}">
       <div class="txt">
-        <div class="meta"><span class="src">${esc(i.srcName)}</span><span>${esc(ago(i.t))}</span>${i.t > prevVisit && prevVisit && !isRead(i) ? '<span class="new">NOWE</span>' : ""}</div>
+        <div class="meta"><span class="src">${esc(i.srcName)}</span><span>${esc(ago(i.t))}</span>${S.reader !== false && readySet.has(i.link) ? '<span class="ready" title="Gotowe w czytniku">⚡</span>' : ""}${i.t > prevVisit && prevVisit && !isRead(i) ? '<span class="new">NOWE</span>' : ""}</div>
         <h3>${esc(i.title)}</h3>${i.desc ? `<p>${esc(i.desc)}</p>` : ""}
       </div>${i.img ? `<img src="${esc(i.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
     </a><button class="star${isSaved(i) ? " on" : ""}" data-star="${k}" aria-label="${isSaved(i) ? "Usuń z zapisanych" : "Zapisz na później"}">${STAR(isSaved(i))}</button></li>`).join("")
@@ -589,7 +611,7 @@ $("list").addEventListener("click", e => {
   if (a) {
     const it = shown[a.dataset.open];
     markRead(it);
-    if (S.reader !== false && /^https?:/.test(it.link) && !/(^|\.)(x|twitter)\.com\//.test(new URL(it.link).hostname + "/")) { e.preventDefault(); openReader(it); }
+    if (S.reader !== false && readerable(it)) { e.preventDefault(); openReader(it); }
     setTimeout(renderNews, 400);
   }
 });
@@ -643,7 +665,7 @@ $("times").addEventListener("change", e => { const i = e.target.dataset.ti; if (
 $("perSrc").addEventListener("change", e => { S.perSource = +e.target.value; save(); renderNews(); renderGuide(); });
 $("xBridge").addEventListener("change", e => { S.xBridge = e.target.value.trim(); save(); renderGuide(); renderSources(); refresh(); });
 $("proxy").addEventListener("change", e => { S.proxy = e.target.value; save(); });
-$("readerOn").addEventListener("change", e => { S.reader = e.target.checked; save(); });
+$("readerOn").addEventListener("change", e => { S.reader = e.target.checked; save(); renderNews(); if (S.reader) prefetchArticles(); });
 $("copyList").addEventListener("click", () => copy($("feedList").value, "Skopiowano listę — wklej ją w akcji „Tekst”"));
 $("reset").addEventListener("click", () => { if (!confirm("Przywrócić domyślny zestaw źródeł?")) return; S.sources = DEFAULT_SOURCES.map(fromSpec); save(); renderSources(); refresh(); });
 
@@ -789,29 +811,98 @@ let readerToken = 0, readerText = "";
 function readerHead(it) {
   return `<div class="art-meta"><span class="src">${esc(it.srcName)}</span> · ${esc(ago(it.t))}</div><h1 class="art-title">${esc(it.title)}</h1>`;
 }
+/* Artykuły przygotowane do czytnika trzymamy tylko w tym telefonie (Cache Storage). */
+const ART_CACHE = "prasowka-articles";
+const ART_MAX = 80;
+const artKey = link => "https://prasowka.local/artykul?u=" + encodeURIComponent(link);
+const artMem = new Map(), artFlight = new Map(), artFail = new Map();
+const readySet = new Set();
+const canCache = "caches" in window;
+async function artGet(link) {
+  if (artMem.has(link)) return artMem.get(link);
+  if (!canCache) return null;
+  try { const r = await (await caches.open(ART_CACHE)).match(artKey(link)); if (!r) return null; const d = await r.json(); artMem.set(link, d); return d; } catch { return null; }
+}
+async function artPut(link, d) {
+  artMem.set(link, d); readySet.add(link);
+  if (!canCache) return;
+  try { await (await caches.open(ART_CACHE)).put(artKey(link), new Response(JSON.stringify(d), { headers: { "content-type": "application/json" } })); } catch {}
+}
+async function extractArticle(it) {
+  const [, html] = await Promise.all([loadReadability(), fetchRaw(it.link, t => t.length > 500 && /<(html|body|p)[\s>]/i.test(t))]);
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const baseEl = doc.createElement("base"); baseEl.href = it.link; doc.head.prepend(baseEl);
+  stripClutter(doc);
+  const art = new Readability(doc, { charThreshold: 300 }).parse();
+  const text = (art?.textContent || "").replace(/\s+/g, " ").trim();
+  if (text.length < 300) throw new Error("za mało treści");
+  const body = sanitizeArticle(art.content, it.link);
+  const speak = [it.title, ...[...body.querySelectorAll("p, h2, h3, li, blockquote")].map(e => e.textContent.trim())].filter(Boolean).join("\n");
+  return { html: body.innerHTML, speak, len: text.length, at: Date.now() };
+}
+// Zwraca gotowy artykuł z pamięci telefonu albo pobiera go (jedno pobranie naraz dla danego linku).
+function getArticle(it, background) {
+  const link = it.link;
+  if (artFlight.has(link)) return artFlight.get(link);
+  const p = (async () => {
+    const hit = await artGet(link);
+    if (hit) return hit;
+    const failedAt = artFail.get(link);
+    if (background && failedAt && Date.now() - failedAt < 3600e3) throw new Error("wcześniej się nie udało");
+    try { const d = await extractArticle(it); await artPut(link, d); artFail.delete(link); return d; }
+    catch (e) { artFail.set(link, Date.now()); throw e; }
+  })();
+  artFlight.set(link, p);
+  p.finally(() => artFlight.delete(link)).catch(() => {});
+  return p;
+}
+const readerable = it => /^https?:/.test(it.link || "") && !/(^|\.)(x|twitter)\.com$/.test(hostOf(it.link));
+let prefetching = false, renderT;
+const renderSoon = () => { clearTimeout(renderT); renderT = setTimeout(() => { if ($("reader").hidden) renderNews(); }, 600); };
+// W tle przygotowuje do czytnika najnowsze nieprzeczytane artykuły z bieżącego wydania (po 2 naraz).
+async function prefetchArticles() {
+  if (prefetching || S.reader === false || document.hidden) return;
+  prefetching = true;
+  try {
+    const queue = visibleItems().filter(i => readerable(i) && !isRead(i) && !readySet.has(i.link)).slice(0, 15);
+    await Promise.all([0, 1].map(async () => {
+      while (queue.length && !document.hidden && S.reader !== false) {
+        const it = queue.shift();
+        try { await getArticle(it, true); renderSoon(); } catch {}
+      }
+    }));
+    if (canCache) {
+      const c = await caches.open(ART_CACHE); const ks = await c.keys();
+      for (const k of ks.slice(0, Math.max(0, ks.length - ART_MAX))) { await c.delete(k); readySet.delete(new URL(k.url).searchParams.get("u")); }
+    }
+  } catch {} finally { prefetching = false; }
+}
+async function loadReadySet() {
+  if (!canCache) return;
+  try { for (const k of await (await caches.open(ART_CACHE)).keys()) readySet.add(new URL(k.url).searchParams.get("u")); renderNews(); } catch {}
+}
+function showArticle(it, d) {
+  readerText = d.speak;
+  const body = sanitizeArticle(d.html, it.link);
+  $("rBody").innerHTML = readerHead(it);
+  const wrap = document.createElement("div"); wrap.className = "art"; wrap.append(...body.childNodes);
+  $("rBody").appendChild(wrap);
+  if (d.len < 1500) $("rBody").insertAdjacentHTML("beforeend", `<p class="art-note">To może być tylko początek artykułu (np. treść płatna). Całość: stuknij „Oryginał ↗” u góry.</p>`);
+}
 async function openReader(it) {
   const tok = ++readerToken;
   stopSpeech();
   readerText = "";
   $("rOrig").href = safeUrl(it.link);
-  $("rBody").innerHTML = readerHead(it) + `<p class="art-note">Wczytuję artykuł bez reklam…</p>`;
   $("rScrim").hidden = $("reader").hidden = false;
   $("rBody").scrollTop = 0;
+  const hit = await artGet(it.link);
+  if (tok !== readerToken) return;
+  if (hit) return showArticle(it, hit);
+  $("rBody").innerHTML = readerHead(it) + `<p class="art-note">Wczytuję artykuł bez reklam…</p>`;
   try {
-    const [, html] = await Promise.all([loadReadability(), fetchRaw(it.link, t => t.length > 500 && /<(html|body|p)[\s>]/i.test(t))]);
-    if (tok !== readerToken) return;
-    const doc = new DOMParser().parseFromString(html, "text/html");
-    const baseEl = doc.createElement("base"); baseEl.href = it.link; doc.head.prepend(baseEl);
-    stripClutter(doc);
-    const art = new Readability(doc, { charThreshold: 300 }).parse();
-    const text = (art?.textContent || "").replace(/\s+/g, " ").trim();
-    if (text.length < 300) throw new Error("za mało treści");
-    const body = sanitizeArticle(art.content, it.link);
-    readerText = [it.title, ...[...body.querySelectorAll("p, h2, h3, li, blockquote")].map(e => e.textContent.trim())].filter(Boolean).join("\n");
-    $("rBody").innerHTML = readerHead(it);
-    const wrap = document.createElement("div"); wrap.className = "art"; wrap.append(...body.childNodes);
-    $("rBody").appendChild(wrap);
-    if (text.length < 1500) $("rBody").insertAdjacentHTML("beforeend", `<p class="art-note">To może być tylko początek artykułu (np. treść płatna). Całość: stuknij „Oryginał ↗” u góry.</p>`);
+    const d = await getArticle(it, false);
+    if (tok === readerToken) showArticle(it, d);
   } catch (e) {
     if (tok !== readerToken) return;
     readerText = it.title + ". " + (it.desc || "");
@@ -909,9 +1000,11 @@ renderEdition(); renderSources(); renderNews();
 if (S.fetchedAt) $("status").textContent = `Ostatnia aktualizacja ${hhmm(new Date(S.fetchedAt))}`;
 S.lastVisit = Date.now(); save();
 // odśwież przy starcie, jeśli od ostatniego pobrania minęło wydanie albo 15 min
+loadReadySet();
 if (!S.fetchedAt || S.fetchedAt < currentEdition().cur.getTime() || Date.now() - S.fetchedAt > 15 * 60000) refresh();
+else setTimeout(prefetchArticles, 800);
 setInterval(renderEdition, 60000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderEdition(); if (Date.now() - S.fetchedAt > 15 * 60000) refresh(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderEdition(); if (Date.now() - S.fetchedAt > 15 * 60000) refresh(); else prefetchArticles(); } });
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
 </body>
