@@ -55,7 +55,21 @@ header.mast { padding: 14px 0 10px; border-bottom: 3px double var(--ink); margin
 
 /* news list */
 .list { list-style: none; margin: 0; padding: 0; }
-.item { border-bottom: 1px solid var(--line); }
+.item { border-bottom: 1px solid var(--line); position: relative; }
+.item a { padding-right: 34px !important; }
+.item.read h3 { color: var(--dim); font-weight: 500; }
+.item.read img { opacity: .6; }
+.star { position: absolute; right: -6px; top: 10px; width: 40px; height: 40px; display: grid; place-items: center; color: var(--faint); }
+.star svg { width: 20px; height: 20px; }
+.star.on { color: var(--accent); }
+.chip .cnt { font-weight: 700; opacity: .75; margin-left: 2px; }
+.tools { display: flex; gap: 8px; margin-top: 12px; }
+.tools .inp { padding: 9px 12px; font-size: 16px; }
+.sug .badge { flex: none; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--chip); }
+.badge.x { background: var(--ink); color: var(--bg); }
+.badge.www { font-size: 9.5px; background: color-mix(in srgb, var(--accent) 16%, var(--chip)); color: var(--accent); }
+.sug .links { display: flex; gap: 12px; margin-top: 3px; }
+.sug .nm { font-weight: 600; font-size: 15px; }
 .item a { display: flex; gap: 12px; padding: 14px 0; text-decoration: none; }
 .item .txt { flex: 1; min-width: 0; }
 .item .meta { font-size: 11.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
@@ -76,7 +90,6 @@ header.mast { padding: 14px 0 10px; border-bottom: 3px double var(--ink); margin
 h2.sec { font-family: var(--serif); font-size: 24px; margin: 18px 0 6px; }
 .srow { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .srow .badge { flex: none; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--chip); }
-.srow .badge.x { background: var(--ink); color: var(--bg); }
 .srow .info { flex: 1; min-width: 0; }
 .srow .nm { font-weight: 600; font-size: 15px; }
 .srow .u, .sug .u { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -125,7 +138,7 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
 .sug mark { background: none; color: var(--accent); font-weight: 700; }
 .addbtn { text-decoration: none; padding: 7px 12px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 13px; font-weight: 700; flex: none; }
 .addbtn[disabled] { background: var(--chip); color: var(--dim); }
-.peek { font-size: 12.5px; color: var(--dim); text-decoration: underline; flex: none; }
+.peek { font-size: 12.5px; color: var(--accent); font-weight: 600; text-decoration: none; flex: none; }
 
 .toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; z-index: 30; max-width: calc(100% - 32px); text-align: center; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -150,10 +163,11 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
 
   <!-- NEWSY -->
   <section id="tab-news">
+    <div class="tools"><input class="inp" id="search" type="search" placeholder="Szukaj w newsach…" autocomplete="off" enterkeyhint="search"><button class="btn" id="markAll" hidden>✓ Przeczytane</button></div>
     <div class="chips" id="filters"></div>
     <ul class="list" id="list"></ul>
     <div class="xbox" id="xbox" hidden>
-      <h4>Na X</h4>
+      <h4>Szybkie linki</h4>
       <p class="hint" id="xhint"></p>
       <div class="chips" id="xlinks"></div>
     </div>
@@ -239,7 +253,7 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
         <option value="auto">Automatycznie (bezpośrednio, potem publiczne pośredniki)</option>
         <option value="direct">Tylko bezpośrednio</option>
       </select>
-      <p style="font-size:13px;color:var(--dim)">Wiele portali blokuje odczyt RSS ze stron WWW, więc aplikacja w razie potrzeby korzysta z publicznych pośredników (allorigins, corsproxy, codetabs). Skrót iOS pobiera kanały bezpośrednio i ich nie potrzebuje.</p>
+      <p style="font-size:13px;color:var(--dim)">Kanały z katalogu co ok. 20 minut pobiera serwer (GitHub Actions) i aplikacja wczytuje je jednym szybkim plikiem. Własne kanały spoza katalogu pobierane są na żywo — bezpośrednio lub przez publiczne pośredniki (allorigins, corsproxy, codetabs), bo wiele portali blokuje odczyt RSS ze stron WWW. Skrót iOS pobiera kanały bezpośrednio i ich nie potrzebuje.</p>
       <div class="row"><button class="btn" id="reset">Przywróć domyślne źródła</button></div>
     </div>
   </section>
@@ -254,7 +268,7 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
 <div class="scrim" id="scrim" hidden></div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="sheet-head"><h2 id="sheetTitle">Dodaj treści</h2><button class="btn" id="addClose">Gotowe</button></div>
-  <div class="search"><input class="inp" id="q" type="search" placeholder="Wpisz np. „oko”, „tvn”, „kultura”, @konto lub adres RSS" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div>
+  <div class="search"><input class="inp" id="q" type="search" placeholder="Wpisz np. „oko”, „tvn”, „kultura”, @konto lub adres strony" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div>
   <div class="results" id="results"></div>
 </div>
 
@@ -275,6 +289,10 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "#";
 
 function fromSpec(spec) {
+  if (spec.startsWith("www:")) {
+    const url = spec.slice(4), c = CATALOG.find(c => c.type === "www" && c.url === url);
+    return { type: "www", url, name: c ? c.name : hostName(url), on: true };
+  }
   if (spec.startsWith("@")) {
     const h = spec.slice(1);
     const c = CATALOG.find(c => c.type === "x" && c.handle.toLowerCase() === h.toLowerCase());
@@ -284,10 +302,10 @@ function fromSpec(spec) {
   return { type: "rss", url: spec, name: c ? c.name : hostName(spec), on: true };
 }
 function hostName(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } }
-const srcKey = s => s.type === "x" ? "x:" + s.handle.toLowerCase() : "rss:" + s.url;
+const srcKey = s => s.type === "x" ? "x:" + s.handle.toLowerCase() : s.type + ":" + s.url;
 
 let S = load() || { sources: DEFAULT_SOURCES.map(fromSpec), times: DEFAULT_TIMES.slice(), perSource: 3, xBridge: "", proxy: "auto", cache: [], status: {}, lastVisit: 0, fetchedAt: 0 };
-S.status ||= {}; S.cache ||= []; S.times ||= DEFAULT_TIMES.slice();
+S.status ||= {}; S.cache ||= []; S.times ||= DEFAULT_TIMES.slice(); S.read ||= []; S.saved ||= [];
 let filter = "all";
 let prevVisit = S.lastVisit || 0;
 
@@ -323,20 +341,46 @@ function decode(buf, ctype) {
   let enc = (head.match(/encoding=["']([\w-]+)["']/i) || [])[1] || (ctype.match(/charset=([\w-]+)/i) || [])[1] || "utf-8";
   try { return new TextDecoder(enc.toLowerCase()).decode(buf); } catch { return new TextDecoder("utf-8").decode(buf); }
 }
-async function fetchFeedText(url) {
-  const order = S.proxy === "direct" ? [0] : [goodProxy, ...PROXIES.keys()].filter((v, i, a) => a.indexOf(v) === i);
-  let lastErr;
-  for (const i of order) {
-    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 12000);
-    try {
-      const r = await fetch(PROXIES[i](url), { signal: ctl.signal, cache: "no-store" });
+// Pobiera adres jednocześnie bezpośrednio i przez pośredników — wygrywa najszybsza poprawna odpowiedź.
+async function fetchRaw(url, accept) {
+  const ids = S.proxy === "direct" ? [0] : [...PROXIES.keys()];
+  const ctls = ids.map(() => new AbortController());
+  const tm = setTimeout(() => ctls.forEach(c => c.abort()), 9000);
+  try {
+    return await Promise.any(ids.map(async (i, k) => {
+      const r = await fetch(PROXIES[i](url), { signal: ctls[k].signal, cache: "no-store" });
       if (!r.ok) throw new Error("HTTP " + r.status);
       const text = decode(await r.arrayBuffer(), r.headers.get("content-type") || "");
-      if (!/<(rss|feed|rdf:RDF|channel)[\s>]/i.test(text)) throw new Error("to nie jest kanał RSS");
-      goodProxy = i; return text;
-    } catch (e) { lastErr = e; } finally { clearTimeout(tm); }
-  }
-  throw lastErr || new Error("błąd");
+      if (!accept(text)) throw new Error("to nie jest kanał RSS");
+      ctls.forEach((c, j) => j !== k && c.abort());
+      return text;
+    }));
+  } catch (e) {
+    throw new Error(e instanceof AggregateError ? (e.errors.find(x => /RSS|HTTP/.test(x.message))?.message || "brak połączenia") : e.message);
+  } finally { clearTimeout(tm); }
+}
+const isFeed = t => /<(rss|feed|rdf:RDF|channel)[\s>]/i.test(t);
+const fetchFeedText = url => fetchRaw(url, isFeed);
+// Dla adresu strony WWW: znajdź jej kanał RSS (<link rel="alternate" type="application/rss+xml">).
+async function discoverFeed(pageUrl) {
+  const html = await fetchRaw(pageUrl, t => t.length > 0);
+  if (isFeed(html)) return pageUrl;
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const l = doc.querySelector('link[rel~="alternate"][type*="rss"], link[rel~="alternate"][type*="atom"]');
+  if (!l) return null;
+  return new URL(l.getAttribute("href"), pageUrl).href;
+}
+
+/* ---------- snapshot z serwera (GitHub Actions, co ~20 min) ---------- */
+const SNAP_URL = "https://raw.githubusercontent.com/kowalewskiwitek-code/Guitar-TUNER/newsy-data/feeds.json";
+async function loadSnapshot() {
+  const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 7000);
+  try {
+    const r = await fetch(SNAP_URL + "?t=" + Math.floor(Date.now() / 300000), { signal: ctl.signal });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j && j.feeds ? j : null;
+  } catch { return null; } finally { clearTimeout(tm); }
 }
 function parseXml(text) {
   const p = new DOMParser();
@@ -371,31 +415,46 @@ function parseFeed(text, src) {
     return { title, link: link.trim(), t, desc: d.text.slice(0, 260), img: /^https?:/.test(img) ? img : "", src: srcKey(src), srcName: src.name };
   }).filter(i => i.title);
 }
-function feedUrlFor(s) { return s.type === "rss" ? s.url : (S.xBridge.includes("{handle}") ? S.xBridge.replace("{handle}", encodeURIComponent(s.handle)) : null); }
+function feedUrlFor(s) { return s.type === "rss" ? s.url : s.type === "x" && S.xBridge.includes("{handle}") ? S.xBridge.replace("{handle}", encodeURIComponent(s.handle)) : null; }
 
 let loading = false;
+// Nowe wpisy zastępują stare tylko dla źródeł, które się udało pobrać — reszta zostaje z pamięci.
+function mergeResults(results) {
+  const fresh = new Set(results.map(i => i.src));
+  const have = new Set(S.sources.map(srcKey));
+  S.cache = results.concat(S.cache.filter(i => !fresh.has(i.src) && have.has(i.src))).slice(0, 600);
+}
 async function refresh() {
   if (loading) return; loading = true;
   $("refresh").classList.add("spin");
   const list = S.sources.filter(s => s.on && feedUrlFor(s));
   let done = 0, okCount = 0;
   const results = [];
-  const setStat = () => $("status").textContent = `Pobieram… ${done}/${list.length}`;
-  setStat();
-  const queue = list.slice();
-  async function worker() {
-    while (queue.length) {
-      const s = queue.shift();
-      try {
-        const items = parseFeed(await fetchFeedText(feedUrlFor(s)), s);
-        items.slice(0, Math.max(S.perSource, 8)).forEach(i => results.push(i));
-        S.status[srcKey(s)] = { ok: true, n: items.length, at: Date.now() }; okCount++;
-      } catch (e) { S.status[srcKey(s)] = { ok: false, err: String(e.message || e), at: Date.now() }; }
-      done++; setStat();
-    }
+  const keep = () => Math.max(S.perSource, 10);
+  $("status").textContent = "Pobieram…";
+  // 1) jeden plik ze wszystkimi kanałami z katalogu — szybko
+  const snap = await loadSnapshot();
+  const live = [];
+  for (const s of list) {
+    const f = snap && s.type === "rss" && snap.feeds[s.url];
+    if (f && f.ok && snap.generatedAt > Date.now() - 3 * 3600e3) {
+      f.items.slice(0, keep()).forEach(i => results.push({ ...i, src: srcKey(s), srcName: s.name }));
+      S.status[srcKey(s)] = { ok: true, n: f.items.length, at: snap.generatedAt, via: "serwer" }; okCount++; done++;
+    } else live.push(s);
   }
-  await Promise.all([1, 2, 3, 4].map(worker));
-  if (results.length) { S.cache = results; S.fetchedAt = Date.now(); }
+  if (results.length) { mergeResults(results); renderNews(); }
+  // 2) pozostałe (własne kanały, mostek X, ew. błędy na serwerze) — na żywo, równolegle
+  const setStat = () => $("status").textContent = `Pobieram… ${done}/${list.length}`;
+  if (live.length) setStat();
+  await Promise.all(live.map(async s => {
+    try {
+      const items = parseFeed(await fetchFeedText(feedUrlFor(s)), s);
+      items.slice(0, keep()).forEach(i => results.push(i));
+      S.status[srcKey(s)] = { ok: true, n: items.length, at: Date.now(), via: "na żywo" }; okCount++;
+    } catch (e) { S.status[srcKey(s)] = { ok: false, err: String(e.message || e), at: Date.now() }; }
+    done++; setStat();
+  }));
+  if (results.length) { mergeResults(results); S.fetchedAt = Date.now(); }
   save(); loading = false;
   $("refresh").classList.remove("spin");
   $("status").textContent = list.length ? `Zaktualizowano ${hhmm(new Date())} · ${okCount}/${list.length} źródeł OK` : "Brak włączonych źródeł RSS.";
@@ -410,48 +469,83 @@ function ago(t) {
   const h = Math.round(m / 60); if (h < 24) return h + " godz. temu";
   return new Date(t).toLocaleDateString("pl-PL", { day: "numeric", month: "short" });
 }
+const itemKey = i => i.link || i.title;
+const isRead = i => readSet.has(itemKey(i));
+const isSaved = i => S.saved.some(x => itemKey(x) === itemKey(i));
+let readSet = new Set(S.read);
 function visibleItems() {
+  const q = norm($("search").value.trim());
+  if (filter === "saved") return S.saved.filter(i => !q || norm(i.title + " " + i.desc).includes(q));
   const on = new Set(S.sources.filter(s => s.on).map(srcKey));
   const seen = new Set();
-  let items = S.cache.filter(i => on.has(i.src) && (filter === "all" || i.src === filter));
+  let items = S.cache.filter(i => on.has(i.src) && (filter === "all" || filter === "unread" || i.src === filter));
   items = items.filter(i => { const k = norm(i.title); if (seen.has(k)) return false; seen.add(k); return true; });
-  // limit per source for the edition view
-  const per = {};
   items.sort((a, b) => b.t - a.t);
-  return items.filter(i => filter !== "all" || ((per[i.src] = (per[i.src] || 0) + 1) <= S.perSource));
+  if (q) return items.filter(i => norm(i.title + " " + i.desc + " " + i.srcName).includes(q));
+  if (filter === "unread") return items.filter(i => !isRead(i));
+  if (filter !== "all") return items;
+  const per = {};
+  return items.filter(i => (per[i.src] = (per[i.src] || 0) + 1) <= S.perSource);
 }
+const STAR = on => `<svg viewBox="0 0 24 24" fill="${on ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.9.9-4.2 4.1 1 5.8L12 16.9l-5.3 2.7 1-5.8-4.2-4.1 5.9-.9z"/></svg>`;
+let shown = [];
 function renderNews() {
   const withItems = S.sources.filter(s => s.on && S.cache.some(i => i.src === srcKey(s)));
-  if (filter !== "all" && !withItems.some(s => srcKey(s) === filter)) filter = "all";
-  $("filters").innerHTML = [`<button class="chip" data-f="all" aria-pressed="${filter === "all"}">Wszystko</button>`]
-    .concat(withItems.map(s => `<button class="chip" data-f="${esc(srcKey(s))}" aria-pressed="${filter === srcKey(s)}">${esc(s.name)}</button>`)).join("");
-  const items = visibleItems();
-  $("list").innerHTML = items.length ? items.map(i => `
-    <li class="item"><a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener">
+  if (!["all", "unread", "saved"].includes(filter) && !withItems.some(s => srcKey(s) === filter)) filter = "all";
+  const unread = S.cache.filter(i => S.sources.some(s => s.on && srcKey(s) === i.src) && !isRead(i)).length;
+  const chip = (f, label) => `<button class="chip" data-f="${esc(f)}" aria-pressed="${filter === f}">${label}</button>`;
+  $("filters").innerHTML = [chip("all", "Wydanie"), chip("unread", `Nieprzeczytane <b class="cnt">${unread}</b>`), chip("saved", `★ Zapisane${S.saved.length ? ` <b class="cnt">${S.saved.length}</b>` : ""}`)]
+    .concat(withItems.map(s => chip(srcKey(s), esc(s.name)))).join("");
+  shown = visibleItems();
+  const emptyMsg = filter === "saved" ? "Nic tu jeszcze nie ma.<br>Stuknij ☆ przy newsie, aby zapisać go na później."
+    : $("search").value.trim() ? "Brak newsów pasujących do wyszukiwania."
+    : filter === "unread" ? "Wszystko przeczytane. 👏"
+    : loading ? "Pobieram newsy…" : S.sources.some(s => s.on && feedUrlFor(s)) ? "Brak newsów. Stuknij „Odśwież”." : "Nie masz jeszcze kanałów RSS.<br>Stuknij „Dodaj treści”.";
+  $("list").innerHTML = shown.length ? shown.map((i, k) => `
+    <li class="item${isRead(i) ? " read" : ""}"><a href="${esc(safeUrl(i.link))}" target="_blank" rel="noopener" data-open="${k}">
       <div class="txt">
-        <div class="meta"><span class="src">${esc(i.srcName)}</span><span>${esc(ago(i.t))}</span>${i.t > prevVisit && prevVisit ? '<span class="new">NOWE</span>' : ""}</div>
+        <div class="meta"><span class="src">${esc(i.srcName)}</span><span>${esc(ago(i.t))}</span>${i.t > prevVisit && prevVisit && !isRead(i) ? '<span class="new">NOWE</span>' : ""}</div>
         <h3>${esc(i.title)}</h3>${i.desc ? `<p>${esc(i.desc)}</p>` : ""}
       </div>${i.img ? `<img src="${esc(i.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
-    </a></li>`).join("")
-    : `<li class="empty">${loading ? "Pobieram newsy…" : S.sources.some(s => s.on) ? "Brak newsów. Stuknij „Odśwież”." : "Nie masz jeszcze źródeł.<br>Stuknij „Dodaj treści”."}</li>`;
-  const xs = S.sources.filter(s => s.on && s.type === "x");
-  $("xbox").hidden = !xs.length;
-  $("xhint").textContent = S.xBridge.includes("{handle}") ? "Wpisy z tych kont są w liście powyżej. Stuknij, by otworzyć profil w aplikacji X." : "Stuknij konto, aby otworzyć je w aplikacji X. (Żeby wpisy z X trafiały do listy i powiadomień, ustaw mostek RSS w zakładce Powiadomienia.)";
-  $("xlinks").innerHTML = xs.map(s => `<a class="chip" href="https://x.com/${encodeURIComponent(s.handle)}" target="_blank" rel="noopener">𝕏 @${esc(s.handle)}</a>`).join("");
+    </a><button class="star${isSaved(i) ? " on" : ""}" data-star="${k}" aria-label="${isSaved(i) ? "Usuń z zapisanych" : "Zapisz na później"}">${STAR(isSaved(i))}</button></li>`).join("")
+    : `<li class="empty">${emptyMsg}</li>`;
+  $("markAll").hidden = !(filter !== "saved" && shown.some(i => !isRead(i)));
+  // szybkie linki: konta X i strony WWW
+  const xs = S.sources.filter(s => s.on && s.type === "x"), ws = S.sources.filter(s => s.on && s.type === "www");
+  $("xbox").hidden = !xs.length && !ws.length;
+  $("xhint").textContent = xs.length ? (S.xBridge.includes("{handle}") ? "Wpisy z kont X są też w liście powyżej." : "Konta X otwierają się w aplikacji X. Żeby ich wpisy trafiały do listy i powiadomień, ustaw mostek RSS w zakładce Powiadomienia.") : "";
+  $("xlinks").innerHTML = xs.map(s => `<a class="chip" href="https://x.com/${encodeURIComponent(s.handle)}" target="_blank" rel="noopener">𝕏 @${esc(s.handle)}</a>`).join("")
+    + ws.map(s => `<a class="chip" href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener">↗ ${esc(s.name)}</a>`).join("");
 }
+function markRead(i) { const k = itemKey(i); if (readSet.has(k)) return; readSet.add(k); S.read = [...readSet].slice(-1500); save(); }
 $("filters").addEventListener("click", e => { const b = e.target.closest("[data-f]"); if (!b) return; filter = b.dataset.f; renderNews(); });
+$("list").addEventListener("click", e => {
+  const st = e.target.closest("[data-star]");
+  if (st) {
+    const i = shown[st.dataset.star], k = itemKey(i);
+    if (isSaved(i)) S.saved = S.saved.filter(x => itemKey(x) !== k);
+    else { S.saved.unshift({ ...i }); toast("Zapisano na później"); }
+    save(); renderNews(); return;
+  }
+  const a = e.target.closest("[data-open]");
+  if (a) { markRead(shown[a.dataset.open]); setTimeout(renderNews, 400); }
+});
+$("search").addEventListener("input", renderNews);
+$("markAll").addEventListener("click", () => { shown.forEach(i => readSet.add(itemKey(i))); S.read = [...readSet].slice(-1500); save(); renderNews(); toast("Oznaczono jako przeczytane"); });
 
 /* ---------- render: sources ---------- */
 const ICON_TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+const badge = t => `<div class="badge ${t}">${t === "x" ? "𝕏" : t === "www" ? "WWW" : "RSS"}</div>`;
+const subOf = s => s.type === "x" ? "@" + s.handle : s.url;
 function renderSources() {
   $("srcList").innerHTML = S.sources.length ? S.sources.map((s, idx) => {
     const st = S.status[srcKey(s)];
     let stTxt = "";
-    if (s.type === "x" && !feedUrlFor(s)) stTxt = `<div class="st">link do profilu w X</div>`;
-    else if (st) stTxt = st.ok ? `<div class="st ok">✓ działa · ${st.n} wpisów</div>` : `<div class="st err">⚠ nie udało się pobrać (${esc(st.err)})</div>`;
-    return `<div class="srow">
-      <div class="badge ${s.type === "x" ? "x" : ""}">${s.type === "x" ? "𝕏" : "RSS"}</div>
-      <div class="info"><div class="nm">${esc(s.name)}</div><div class="u">${esc(s.type === "x" ? "@" + s.handle : s.url)}</div>${stTxt}</div>
+    if (s.type === "www") stTxt = `<div class="st">szybki link do strony</div>`;
+    else if (s.type === "x" && !feedUrlFor(s)) stTxt = `<div class="st">link do profilu w X</div>`;
+    else if (st) stTxt = st.ok ? `<div class="st ok">✓ działa · ${st.n} wpisów${st.via ? " · " + esc(st.via) : ""}</div>` : `<div class="st err">⚠ nie udało się pobrać (${esc(st.err)})</div>`;
+    return `<div class="srow">${badge(s.type)}
+      <div class="info"><div class="nm">${esc(s.name)}</div><div class="u">${esc(subOf(s))}</div>${stTxt}</div>
       <label class="switch" aria-label="Włącz ${esc(s.name)}"><input type="checkbox" data-tog="${idx}" ${s.on ? "checked" : ""}><span></span></label>
       <button class="icon-btn" data-del="${idx}" aria-label="Usuń ${esc(s.name)}">${ICON_TRASH}</button>
     </div>`;
@@ -507,6 +601,17 @@ function score(c, q) {
   if (hay.split(/[\s.·/@_-]+/).some(w => w.startsWith(q))) return 2;
   return hay.includes(q) ? 1 : 0;
 }
+const ext = (href, label) => `<a class="peek" href="${esc(href)}" target="_blank" rel="noopener">${label}</a>`;
+// Linki „WWW ↗” i „𝕏 ↗” przy każdej podpowiedzi (z danych redakcji).
+function linksFor(c) {
+  const o = OUTLETS[c.o] || {};
+  const out = [];
+  if (c.type === "www") out.push(ext(c.url, "otwórz ↗"));
+  else if (o.www) out.push(ext(o.www, "WWW ↗"));
+  if (c.type === "x") out.push(ext("https://x.com/" + encodeURIComponent(c.handle), "profil ↗"));
+  else if (o.x) out.push(ext("https://x.com/" + encodeURIComponent(o.x), "𝕏 ↗"));
+  return `<div class="links">${out.join("")}</div>`;
+}
 let sugList = [];
 function renderResults() {
   const raw = $("q").value.trim();
@@ -515,34 +620,45 @@ function renderResults() {
   let hits = q ? CATALOG.map(c => [c, score(c, q)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(x => x[0]) : CATALOG;
   if (raw.startsWith("@")) hits = hits.filter(c => c.type === "x");
   sugList = [];
-  const row = (c, extra = "") => {
-    const i = sugList.push(c) - 1, added = have.has(srcKey(c));
-    return `<div class="sug"><div class="srow" style="border:0;padding:0;flex:1;min-width:0"><div class="badge ${c.type === "x" ? "x" : ""}">${c.type === "x" ? "𝕏" : "RSS"}</div>
-      <div class="info"><div class="nm">${hl(c.name, q)}</div><div class="u">${c.type === "x" ? "@" + hl(c.handle, q) : esc(c.url)}</div></div></div>
-      ${extra}<button class="addbtn" data-add="${i}" ${added ? "disabled" : ""}>${added ? "✓ Dodane" : "+ Dodaj"}</button></div>`;
+  const row = (c, links = linksFor(c), label = "+ Dodaj") => {
+    const i = sugList.push(c) - 1, added = !c.discover && have.has(srcKey(c));
+    return `<div class="sug">${badge(c.type)}
+      <div class="info"><div class="nm">${hl(c.name, q)}</div><div class="u">${c.type === "x" ? "@" + hl(c.handle, q) : esc(c.url)}</div>${links}</div>
+      <button class="addbtn" data-add="${i}" ${added ? "disabled" : ""}>${added ? "✓ Dodane" : label}</button></div>`;
   };
-  const rss = hits.filter(c => c.type === "rss"), xs = hits.filter(c => c.type === "x");
   let html = "";
-  if (/^https?:\/\/\S+\.\S+/i.test(raw)) {
-    html += `<div class="grp">Własny adres</div>` + row({ type: "rss", url: raw, name: hostName(raw) });
+  if (/^https?:\/\/\S+\.\S+/i.test(raw) || /^(www\.)?[\w-]+(\.[\w-]+)+(\/\S*)?$/i.test(raw)) {
+    const url = /^https?:/i.test(raw) ? raw : "https://" + raw;
+    html += `<div class="grp">Ten adres</div>`
+      + row({ type: "rss", url, name: "Kanał RSS z " + hostName(url), discover: true }, `<div class="links">${ext(url, "otwórz ↗")}</div>`, "Szukaj RSS")
+      + row({ type: "www", url, name: hostName(url) }, `<div class="links">${ext(url, "otwórz ↗")}</div>`, "+ Link WWW");
   }
-  if (rss.length) html += `<div class="grp">Kanały RSS</div>` + rss.map(c => row(c)).join("");
-  if (xs.length) html += `<div class="grp">Podpowiedzi z X</div>` + xs.map(c => row(c, `<a class="peek" href="https://x.com/${encodeURIComponent(c.handle)}" target="_blank" rel="noopener">profil</a>`)).join("");
+  const groups = [["rss", "Kanały RSS — trafiają do newsów i powiadomień"], ["x", "Konta na X"], ["www", "Strony WWW — szybkie linki"]];
+  for (const [t, label] of groups) { const g = hits.filter(c => c.type === t); if (g.length) html += `<div class="grp">${label}</div>` + g.map(c => row(c)).join(""); }
   const handle = raw.replace(/^@/, "").replace(/\s+/g, "");
-  if (raw && !/^https?:/i.test(raw)) {
-    html += `<div class="grp">Szukaj dalej na X</div>`;
-    if (/^\w{1,15}$/.test(handle) && (raw.startsWith("@") || !xs.length) && !CATALOG.some(c => c.type === "x" && c.handle.toLowerCase() === handle.toLowerCase()))
-      html += row({ type: "x", handle, name: "@" + handle }, `<a class="peek" href="https://x.com/${encodeURIComponent(handle)}" target="_blank" rel="noopener">profil</a>`);
-    html += `<div class="sug"><div class="info"><div class="nm">Szukaj „${esc(raw)}” na X</div><div class="u">Znajdź konto, wróć i wpisz jego @nazwę</div></div><a class="addbtn" href="https://x.com/search?q=${encodeURIComponent(raw)}&f=user" target="_blank" rel="noopener">Otwórz ↗</a></div>`;
+  if (raw && !/^https?:|\./i.test(raw)) {
+    html += `<div class="grp">Szukaj dalej</div>`;
+    if (/^\w{1,15}$/.test(handle) && (raw.startsWith("@") || !hits.some(c => c.type === "x")) && !CATALOG.some(c => c.type === "x" && c.handle.toLowerCase() === handle.toLowerCase()))
+      html += row({ type: "x", handle, name: "@" + handle });
+    html += `<div class="sug">${badge("x")}<div class="info"><div class="nm">Szukaj „${esc(raw)}” na X</div><div class="u">Znajdź konto, wróć i wpisz jego @nazwę</div></div><a class="addbtn" href="https://x.com/search?q=${encodeURIComponent(raw)}&f=user" target="_blank" rel="noopener">X ↗</a></div>`;
+    html += `<div class="sug">${badge("www")}<div class="info"><div class="nm">Szukaj „${esc(raw)}” w internecie</div><div class="u">Znajdź stronę, wróć i wklej jej adres — poszukam kanału RSS</div></div><a class="addbtn" href="https://duckduckgo.com/?q=${encodeURIComponent(raw + " rss")}" target="_blank" rel="noopener">WWW ↗</a></div>`;
   }
-  $("results").innerHTML = html || `<p class="empty">Nic nie znaleziono. Wklej adres kanału RSS (https://…) albo wpisz @konto z X.</p>`;
+  $("results").innerHTML = html || `<p class="empty">Nic nie znaleziono. Wklej adres strony lub kanału RSS albo wpisz @konto z X.</p>`;
 }
 $("q").addEventListener("input", renderResults);
-$("results").addEventListener("click", e => {
+$("results").addEventListener("click", async e => {
   const b = e.target.closest("[data-add]"); if (!b) return;
   const c = sugList[b.dataset.add];
-  const s = c.type === "x" ? { type: "x", handle: c.handle, name: c.name, on: true } : { type: "rss", url: c.url, name: c.name, on: true };
-  if (S.sources.some(x => srcKey(x) === srcKey(s))) return;
+  let s;
+  if (c.discover) {
+    b.disabled = true; b.textContent = "Szukam…";
+    let feed = null;
+    try { feed = await discoverFeed(c.url); } catch {}
+    if (!feed) { b.disabled = false; b.textContent = "Szukaj RSS"; toast("Ta strona nie ma kanału RSS — dodaj ją jako link WWW"); return; }
+    const known = CATALOG.find(x => x.type === "rss" && x.url === feed);
+    s = { type: "rss", url: feed, name: known ? known.name : hostName(c.url), on: true };
+  } else s = c.type === "x" ? { type: "x", handle: c.handle, name: c.name, on: true } : { type: c.type, url: c.url, name: c.name, on: true };
+  if (S.sources.some(x => srcKey(x) === srcKey(s))) { b.textContent = "✓ Już jest"; return; }
   S.sources.push(s); save();
   b.disabled = true; b.textContent = "✓ Dodane";
   toast(`Dodano: ${s.name}`);
@@ -552,8 +668,8 @@ $("results").addEventListener("click", e => {
 async function addOne(s) {
   try {
     const items = parseFeed(await fetchFeedText(feedUrlFor(s)), s);
-    S.cache = S.cache.filter(i => i.src !== srcKey(s)).concat(items.slice(0, Math.max(S.perSource, 8)));
-    S.status[srcKey(s)] = { ok: true, n: items.length, at: Date.now() };
+    S.cache = S.cache.filter(i => i.src !== srcKey(s)).concat(items.slice(0, Math.max(S.perSource, 10)));
+    S.status[srcKey(s)] = { ok: true, n: items.length, at: Date.now(), via: "na żywo" };
   } catch (e) { S.status[srcKey(s)] = { ok: false, err: String(e.message || e), at: Date.now() }; toast(`„${s.name}”: nie udało się pobrać kanału`); }
   save(); renderSources(); renderNews();
 }
@@ -581,7 +697,7 @@ $("speak").addEventListener("click", () => {
 /* ---------- sharing ---------- */
 const appUrl = () => location.origin + location.pathname;
 function packSources() {
-  const specs = S.sources.map(s => s.type === "x" ? "@" + s.handle : s.url + (CATALOG.some(c => c.url === s.url) ? "" : "|" + s.name));
+  const specs = S.sources.map(s => s.type === "x" ? "@" + s.handle : (s.type === "www" ? "www:" : "") + s.url + (CATALOG.some(c => c.url === s.url) ? "" : "|" + s.name));
   return btoa(unescape(encodeURIComponent(JSON.stringify(specs)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 async function share(data, fallbackText) {
@@ -602,7 +718,7 @@ function importFromHash() {
     for (const sp of specs) {
       if (typeof sp !== "string") continue;
       const [spec, name] = sp.split("|");
-      if (!/^@\w{1,15}$/.test(spec) && !/^https?:\/\//.test(spec)) continue;
+      if (!/^@\w{1,15}$/.test(spec) && !/^(www:)?https?:\/\//.test(spec)) continue;
       const s = fromSpec(spec); if (name) s.name = name;
       if (!have.has(srcKey(s))) { S.sources.push(s); have.add(srcKey(s)); }
     }
