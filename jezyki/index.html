@@ -285,7 +285,8 @@ dialog::backdrop { background: rgba(20,15,5,.45); }
       <div><span class="e">⏸️</span><span><b>Fiszki i test w każdej chwili</b><small>Przyciski „Poćwicz z fiszkami” i „Rozwiąż test” działają zawsze – także w środku lekcji. Lekcja czeka, aż wrócisz.</small></span></div>
       <div><span class="e">🔥</span><span><b>Krótko, ale codziennie</b><small>Dzienny cel i seria dni: kilka minut dziennie działa lepiej niż godzina raz w tygodniu.</small></span></div>
     </div>
-    <p style="margin:14px 0 0;font-size:14px;color:var(--muted)">🔊 <b>Brak dźwięku na iPhonie?</b> Wyłącz tryb cichy przełącznikiem z boku telefonu i podgłośnij. Głosy lektora pochodzą z systemu – można je pobrać w Ustawienia → Dostępność → Treść mówiona → Głosy.</p>
+    <p style="margin:14px 0 0;font-size:14px;color:var(--muted)">🔊 <b>Lektor</b> odtwarza gotowe nagrania z naturalnym akcentem – działają też w trybie cichym. Przyciskiem 🗣 możesz zamiast nich wybrać głos z telefonu (te w trybie cichym bywają wyciszone).</p>
+    <p style="margin:10px 0 0;font-size:12.5px;color:var(--muted)">🎙️ Nagrania lektora: syntezator mowy Piper (Open Home Foundation), głosy Serena, Siwis, Thorsten (CC0) oraz Sharvard i Alba (CC-BY 4.0, University of Edinburgh).</p>
     <button class="danger" id="resetBtn" type="button">Wyzeruj postęp w tym języku</button>
     <div style="margin-top:14px"><button class="btn" type="button" id="infoClose">Rozumiem</button></div>
   </div>
@@ -467,15 +468,37 @@ const vqLabel = v => ({ 0: "robotyczny", 2: "standardowy", 2.5: "dobry", 3: "roz
 const voicesFor = lang => { const code = LANGS[lang].tts.toLowerCase(), base = code.slice(0, 2);
   return voices.filter(v => vlang(v).startsWith(base)).sort((a, b) => (vq(b) - vq(a)) || ((vlang(b) === code) - (vlang(a) === code)) || ((b.localService !== false) - (a.localService !== false)) || a.name.localeCompare(b.name)); };
 const voiceFor = lang => { const list = voicesFor(lang), want = S.voices && S.voices[lang]; return (want && list.find(v => v.voiceURI === want)) || list[0] || null; };
-const canListen = lang => !!(TTS && voiceFor(lang));
+const canListen = lang => !!(recIdx[lang] || (TTS && voiceFor(lang)));
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 let ttsUnlocked = false, curUtt = null, ttsFails = 0, ttsTimer = 0;
 // iOS: let audio play even with the ring/silent switch on (Safari 17+), and unlock audio + speech on the first touch.
 try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
 const SILENT = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+/* Recorded narrator (Piper neural TTS, pre-generated MP3s in audio/<lang>/) – native accent, plays even with the silent switch on. */
+const REC = { it: "Serena", es: "Sharvard", fr: "Siwis", de: "Thorsten", en: "Alba" };
+const recIdx = {};
+function loadRec(lang) {
+  if (recIdx[lang] !== undefined) return;
+  recIdx[lang] = null;
+  fetch(`audio/${lang}/index.json`).then(r => r.ok ? r.json() : null).then(j => { recIdx[lang] = j || false; }).catch(() => { recIdx[lang] = false; });
+}
+const recOn = lang => (!S.voices || !S.voices[lang] || S.voices[lang] === "rec") && !!recIdx[lang];
+const player = new Audio(); player.playsInline = true; player.setAttribute("playsinline", ""); player.preload = "auto";
+function playRec(text, lang, slow) {
+  const h = recIdx[lang] && recIdx[lang][text];
+  if (!h) return false;
+  try { TTS && (TTS.speaking || TTS.pending) && TTS.cancel(); } catch (e) {}
+  player.pause();
+  player.src = `audio/${lang}/${h}.mp3`;
+  player.preservesPitch = player.webkitPreservesPitch = true;
+  player.defaultPlaybackRate = player.playbackRate = slow ? 0.7 : 1;
+  const pr = player.play();
+  if (pr && pr.catch) pr.catch(err => { if (err && err.name !== "AbortError") speakTTS(text, lang, slow); });
+  return true;
+}
 function unlockAudio() {
   if (ttsUnlocked) return; ttsUnlocked = true;
-  try { const a = new Audio(SILENT); a.playsInline = true; a.play().catch(() => {}); } catch (e) {}
+  try { if (player.paused && !player.src) { player.src = SILENT; player.play().catch(() => {}); } } catch (e) {}
   if (TTS) try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; TTS.speak(u); } catch (e) {}
   loadVoices();
 }
@@ -485,7 +508,12 @@ function toast(msg) {
   if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
   t.innerHTML = msg; t.className = "show"; clearTimeout(t._h); t._h = setTimeout(() => t.className = "", 6500);
 }
-function speak(text, lang = S.lang, slow = false, retry = false) {
+function speak(text, lang = S.lang, slow = false) {
+  unlockAudio();
+  if (recOn(lang) && playRec(text, lang, slow)) return;
+  speakTTS(text, lang, slow);
+}
+function speakTTS(text, lang = S.lang, slow = false, retry = false) {
   if (!TTS) { toast("Ta przeglądarka nie obsługuje odczytu na głos."); return; }
   try {
     unlockAudio();
@@ -493,7 +521,7 @@ function speak(text, lang = S.lang, slow = false, retry = false) {
     TTS.resume(); // iOS sometimes leaves the synth paused
     if (!voices.length) loadVoices();
     // Without an explicit voice iOS may read Italian with the Polish system voice (Polish accent) – wait briefly for the voice list.
-    if (!voiceFor(lang) && !retry) { setTimeout(() => speak(text, lang, slow, true), 400); return; }
+    if (!voiceFor(lang) && !retry) { setTimeout(() => speakTTS(text, lang, slow, true), 400); return; }
     const u = new SpeechSynthesisUtterance(text);
     u.lang = LANGS[lang].tts; const v = voiceFor(lang); if (v) u.voice = v;
     u.rate = slow ? 0.6 : 0.92; u.volume = 1;
@@ -512,8 +540,8 @@ function speak(text, lang = S.lang, slow = false, retry = false) {
       : "🔇 Nie słychać lektora? Sprawdź głośność i czy w systemie jest zainstalowany głos dla języka: " + esc(LANGS[lang].name) + ".");
   }
 }
-const sayBtn = (text, cls = "") => TTS ? `<button type="button" class="say ${cls}" data-say="${esc(text)}" aria-label="Odsłuchaj">🔊</button>` : "";
-const slowBtn = text => TTS ? `<button type="button" class="say" data-say="${esc(text)}" data-slow="1" aria-label="Odsłuchaj wolniej">🐢 wolniej</button>` : "";
+const sayBtn = (text, cls = "") => true ? `<button type="button" class="say ${cls}" data-say="${esc(text)}" aria-label="Odsłuchaj">🔊</button>` : "";
+const slowBtn = text => true ? `<button type="button" class="say" data-say="${esc(text)}" data-slow="1" aria-label="Odsłuchaj wolniej">🐢 wolniej</button>` : "";
 const emo = e => /^[\p{L}\p{N}]{1,4}$/u.test(e) ? `<span class="em txt">${esc(e)}</span>` : `<span class="em">${esc(e)}</span>`;
 document.addEventListener("click", e => { const b = e.target.closest("[data-say]"); if (b) { e.stopPropagation(); speak(b.dataset.say, b.closest("[data-lang]")?.dataset.lang || S.lang, !!b.dataset.slow); } });
 
@@ -911,6 +939,7 @@ function renderLangs() {
 }
 function applyLang() {
   const L = LANGS[S.lang];
+  loadRec(S.lang);
   document.documentElement.style.setProperty("--accent", L.accent);
   renderLangs(); renderHome();
   const active = $("langs").querySelector('[aria-pressed="true"]'); active && active.scrollIntoView({ inline: "nearest", block: "nearest" });
@@ -973,16 +1002,17 @@ function renderVoices() {
   loadVoices();
   const L = LANGS[S.lang], list = voicesFor(S.lang), cur = voiceFor(S.lang), best = list[0];
   $("vSub").textContent = `Język: ${L.flag} ${L.name}. Dotknij głosu, aby go odsłuchać i wybrać.`;
-  $("vList").innerHTML = list.length ? list.map(v => { const q = vq(v); return `<button type="button" class="vrow" data-uri="${esc(v.voiceURI)}" aria-pressed="${cur && v.voiceURI === cur.voiceURI}">
-      <span>🔊</span><b>${esc(v.name.replace(/\s*\(.*\)\s*$/, ""))}<br><small>${esc(v.lang)}${v === best ? " · polecany" : ""}</small></b><span class="vbadge ${q >= 3 ? "top" : ""}">${esc(vqLabel(v))}</span></button>`; }).join("")
-    : `<div class="empty" style="padding:16px"><h3>Brak głosu dla tego języka</h3><p>Pobierz go według instrukcji poniżej.</p></div>`;
+  const rec = recIdx[S.lang] ? `<button type="button" class="vrow" data-uri="rec" aria-pressed="${recOn(S.lang)}"><span>🎙️</span><b>${REC[S.lang]} – nagrany lektor<br><small>naturalna wymowa · działa w trybie cichym · polecany</small></b><span class="vbadge top">nagrania</span></button>` : "";
+  $("vList").innerHTML = rec + (list.length ? list.map(v => { const q = vq(v); return `<button type="button" class="vrow" data-uri="${esc(v.voiceURI)}" aria-pressed="${!recOn(S.lang) && cur && v.voiceURI === cur.voiceURI}">
+      <span>🔊</span><b>${esc(v.name.replace(/\s*\(.*\)\s*$/, ""))}<br><small>${esc(v.lang)} · głos z telefonu${v === best ? " (najlepszy)" : ""}</small></b><span class="vbadge ${q >= 3 ? "top" : ""}">${esc(vqLabel(v))}</span></button>`; }).join("")
+    : (rec ? "" : `<div class="empty" style="padding:16px"><h3>Brak głosu dla tego języka</h3><p>Pobierz go według instrukcji poniżej.</p></div>`));
   $("vList").querySelectorAll(".vrow").forEach(b => b.onclick = () => { S.voices = S.voices || {}; S.voices[S.lang] = b.dataset.uri; save(); renderVoices(); speak(SAMPLE[S.lang]); });
   const hasTop = list.some(v => vq(v) >= 3);
-  $("vHelp").innerHTML = IOS
+  $("vHelp").innerHTML = (rec ? `<p style="margin:0 0 8px"><b>🎙️ ${REC[S.lang]}</b> to gotowe nagrania wszystkich zwrotów kursu – brzmią tak samo na każdym telefonie. Głosy z telefonu przydadzą się, jeśli wolisz inną barwę.</p>` : "") + (IOS
     ? `${hasTop ? "Masz już głos wysokiej jakości. Inne głosy pobierzesz tak:" : "<b>Chcesz brzmienia jak w Tłumaczu Apple?</b> Pobierz lepszy głos (darmowy, raz na zawsze):"}
        <ol><li>Ustawienia → Dostępność → Treść mówiona → Głosy</li><li>${esc(L.name)} → wybierz głos z dopiskiem <b>Premium</b> lub <b>Rozszerzony</b> i stuknij ⬇︎</li><li>Zamknij i otwórz ponownie Poliglotę – głos pojawi się na tej liście.</li></ol>
        <p style="margin:6px 0 0">Tłumacz Apple korzysta z głosów Siri, których iOS nie udostępnia stronom internetowym – głosy Premium brzmią najbliżej.</p>`
-    : `Lepsze głosy możesz doinstalować w ustawieniach systemu (zamiana tekstu na mowę) dla języka: ${esc(L.name)}. W Chrome dostępne są też głosy „Google”.`;
+    : `Lepsze głosy możesz doinstalować w ustawieniach systemu (zamiana tekstu na mowę) dla języka: ${esc(L.name)}. W Chrome dostępne są też głosy „Google”.`);
 }
 function renderDiag() {
   const all = TTS ? TTS.getVoices() : [];
