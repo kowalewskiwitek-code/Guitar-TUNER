@@ -296,7 +296,7 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
         <option value="auto">Automatycznie (bezpośrednio, potem publiczne pośredniki)</option>
         <option value="direct">Tylko bezpośrednio</option>
       </select>
-      <p style="font-size:13px;color:var(--dim)">Kanały z katalogu co ok. 10–20 minut pobiera serwer (GitHub Actions) i aplikacja wczytuje je jednym szybkim plikiem. Własne kanały spoza katalogu pobierane są na żywo — bezpośrednio lub przez publiczne pośredniki (allorigins, corsproxy, codetabs), bo wiele portali blokuje odczyt RSS ze stron WWW. Skrót iOS pobiera kanały bezpośrednio i ich nie potrzebuje.</p>
+      <p style="font-size:13px;color:var(--dim)">Kanały z katalogu co ok. 10–20 minut pobiera serwer (GitHub Actions) i aplikacja wczytuje je jednym szybkim plikiem. Własne kanały spoza katalogu pobierane są na żywo — bezpośrednio lub przez publiczne pośredniki (cors.lol, a zapasowo allorigins), bo wiele portali blokuje odczyt RSS ze stron WWW. Skrót iOS pobiera kanały bezpośrednio i ich nie potrzebuje.</p>
       <div class="row"><button class="btn" id="reset">Przywróć domyślne źródła</button></div>
     </div>
   </section>
@@ -355,7 +355,7 @@ function hostName(u) { try { return new URL(u).hostname.replace(/^www\./, ""); }
 const srcKey = s => s.type === "x" ? "x:" + s.handle.toLowerCase() : s.type + ":" + s.url;
 
 let S = load() || { sources: DEFAULT_SOURCES.map(fromSpec), times: DEFAULT_TIMES.slice(), perSource: 3, xBridge: "", proxy: "auto", cache: [], status: {}, lastVisit: 0, fetchedAt: 0 };
-S.status ||= {}; S.cache ||= []; S.times ||= DEFAULT_TIMES.slice(); S.read ||= []; S.saved ||= []; S.via ||= {};
+S.status ||= {}; S.cache ||= []; S.times ||= DEFAULT_TIMES.slice(); S.read ||= []; S.saved ||= []; S.route ||= {}; delete S.via;
 // Popraw adresy kanałów, które zmieniły się w katalogu (i usuń martwe), bez dublowania źródeł.
 (function migrate() {
   const out = [], seen = new Set();
@@ -393,11 +393,12 @@ function renderEdition() {
 }
 
 /* ---------- fetching ---------- */
+// Drogi pobierania: bezpośrednio, potem publiczne pośredniki CORS. Sprawdzone 2026-11-29 na prawdziwych artykułach:
+// cors.lol szybki (0,2–0,9 s), allorigins wolny/zawodny (zapas); corsproxy.io wymaga już klucza, codetabs nie odpowiada.
 const PROXIES = [
   u => u,
-  u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),
-  u => "https://corsproxy.io/?url=" + encodeURIComponent(u),
-  u => "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(u)
+  u => "https://api.cors.lol/?url=" + encodeURIComponent(u),
+  u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u)
 ];
 let goodProxy = 0;
 function decode(buf, ctype) {
@@ -421,7 +422,7 @@ async function tryRoute(i, url, accept, ms) {
 async function fetchRaw(url, accept) {
   const host = hostOf(url);
   let ids = S.proxy === "direct" ? [0] : [...PROXIES.keys()];
-  const pref = S.via[host];
+  const pref = S.route[host];
   if (pref != null && ids.includes(pref)) {
     try { return await tryRoute(pref, url, accept, 5000); } catch { ids = ids.filter(i => i !== pref); }
   }
@@ -435,11 +436,11 @@ async function fetchRaw(url, accept) {
       const text = decode(await r.arrayBuffer(), r.headers.get("content-type") || "");
       if (!accept(text)) throw new Error("to nie jest kanał RSS");
       ctls.forEach((c, j) => j !== k && c.abort());
-      if (S.via[host] !== i) { S.via[host] = i; save(); }
+      if (S.route[host] !== i) { S.route[host] = i; save(); }
       return text;
     }));
   } catch (e) {
-    if (S.via[host] === pref) { delete S.via[host]; save(); }
+    if (S.route[host] === pref) { delete S.route[host]; save(); }
     throw new Error(e instanceof AggregateError ? (e.errors.find(x => /RSS|HTTP/.test(x.message))?.message || "brak połączenia") : e.message);
   } finally { clearTimeout(tm); }
 }
