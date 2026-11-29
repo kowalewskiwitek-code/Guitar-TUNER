@@ -223,6 +223,14 @@ dialog::backdrop { background: rgba(20,15,5,.45); }
 .dlg .danger { margin-top: 16px; color: var(--bad); font-weight: 700; font-size: 14px; text-decoration: underline; }
 #toast { position: fixed; left: 12px; right: 12px; top: max(12px, env(safe-area-inset-top)); z-index: 50; max-width: 560px; margin: 0 auto; background: var(--ink); color: var(--bg); border-radius: 14px; padding: 12px 14px; font-size: 15px; box-shadow: 0 12px 30px -10px rgba(0,0,0,.5); transform: translateY(-140%); opacity: 0; transition: transform .3s, opacity .3s; pointer-events: none; }
 #toast.show { transform: none; opacity: 1; }
+.vlist { display: grid; gap: 8px; max-height: 42vh; overflow-y: auto; }
+.vrow { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 11px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); }
+.vrow[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.vrow b { flex: 1; font-size: 16px; } .vrow small { color: var(--muted); font-size: 12px; }
+.vbadge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: var(--sunk); color: var(--muted); }
+.vbadge.top { background: var(--good-bg); color: var(--good); }
+.vhelp { margin-top: 12px; font-size: 14px; color: var(--muted); }
+.vhelp ol { margin: 6px 0 0; padding-left: 20px; }
 @media (prefers-reduced-motion: reduce) { *, .card { transition: none !important; animation: none !important; } }
 @media (min-width: 700px) { .q { font-size: 28px; } .big .tg { font-size: 38px; } }
 </style>
@@ -235,6 +243,7 @@ dialog::backdrop { background: rgba(20,15,5,.45); }
     <div class="stats">
       <span class="stat" title="Seria dni nauki">🔥 <span id="streak">0</span></span>
       <span class="stat" title="Punkty doświadczenia w tym języku">⭐ <span id="xp">0</span></span>
+      <button class="iconbtn" id="voiceBtn" type="button" aria-label="Wybór lektora">🗣</button>
       <button class="iconbtn" id="infoBtn" type="button" aria-label="Jak działa nauka">?</button>
     </div>
   </div>
@@ -276,6 +285,16 @@ dialog::backdrop { background: rgba(20,15,5,.45); }
     <p style="margin:14px 0 0;font-size:14px;color:var(--muted)">🔊 <b>Brak dźwięku na iPhonie?</b> Wyłącz tryb cichy przełącznikiem z boku telefonu i podgłośnij. Głosy lektora pochodzą z systemu – można je pobrać w Ustawienia → Dostępność → Treść mówiona → Głosy.</p>
     <button class="danger" id="resetBtn" type="button">Wyzeruj postęp w tym języku</button>
     <div style="margin-top:14px"><button class="btn" type="button" id="infoClose">Rozumiem</button></div>
+  </div>
+</dialog>
+
+<dialog id="vdlg">
+  <div class="dlg">
+    <h2>Lektor</h2>
+    <p id="vSub">Wybierz głos z akcentem rodzimego użytkownika.</p>
+    <div class="vlist" id="vList"></div>
+    <div class="vhelp" id="vHelp"></div>
+    <div style="margin-top:14px"><button class="btn" type="button" id="vClose">Gotowe</button></div>
   </div>
 </dialog>
 
@@ -436,7 +455,13 @@ const loadVoices = () => { voices = TTS ? TTS.getVoices() : []; };
 if (TTS) { loadVoices(); TTS.addEventListener && TTS.addEventListener("voiceschanged", loadVoices); }
 const vlang = v => v.lang.replace("_", "-").toLowerCase();
 // Prefer the system default / installed voice: on iOS "Enhanced"/"Premium" voices may be listed but not downloaded → silence.
-const voiceFor = lang => { const code = LANGS[lang].tts.toLowerCase(), base = code.slice(0, 2); const v = voices.filter(v => vlang(v).startsWith(base)); const ok = v.filter(x => !/enhanced|premium|siri/i.test(x.name)); return ok.find(x => vlang(x) === code && x.localService !== false) || ok.find(x => vlang(x) === code) || ok[0] || v[0] || null; };
+// Rank voices like a person would: Premium > Enhanced > standard; novelty/robot voices last.
+const NOVELTY = /eloquence|novelty|speech\.synthesis\.voice|\b(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|kathy|ralph|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
+const vq = v => { const id = (v.voiceURI || "") + " " + v.name; if (NOVELTY.test(id)) return 0; if (/premium/i.test(id)) return 4; if (/enhanced|rozszerz|neural|natural|online/i.test(id)) return 3; if (/google|microsoft/i.test(id)) return 2.5; return 2; };
+const vqLabel = v => ({ 0: "robotyczny", 2: "standardowy", 2.5: "dobry", 3: "rozszerzony", 4: "Premium" })[vq(v)] || "";
+const voicesFor = lang => { const code = LANGS[lang].tts.toLowerCase(), base = code.slice(0, 2);
+  return voices.filter(v => vlang(v).startsWith(base)).sort((a, b) => (vq(b) - vq(a)) || ((vlang(b) === code) - (vlang(a) === code)) || ((b.localService !== false) - (a.localService !== false)) || a.name.localeCompare(b.name)); };
+const voiceFor = lang => { const list = voicesFor(lang), want = S.voices && S.voices[lang]; return (want && list.find(v => v.voiceURI === want)) || list[0] || null; };
 const canListen = lang => !!(TTS && voiceFor(lang));
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 let ttsUnlocked = false, curUtt = null, ttsFails = 0, ttsTimer = 0;
@@ -455,13 +480,15 @@ function toast(msg) {
   if (!t) { t = document.createElement("div"); t.id = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); }
   t.innerHTML = msg; t.className = "show"; clearTimeout(t._h); t._h = setTimeout(() => t.className = "", 6500);
 }
-function speak(text, lang = S.lang, slow = false) {
+function speak(text, lang = S.lang, slow = false, retry = false) {
   if (!TTS) { toast("Ta przeglądarka nie obsługuje odczytu na głos."); return; }
   try {
     unlockAudio();
     if (TTS.speaking || TTS.pending) TTS.cancel();
     TTS.resume(); // iOS sometimes leaves the synth paused
     if (!voices.length) loadVoices();
+    // Without an explicit voice iOS may read Italian with the Polish system voice (Polish accent) – wait briefly for the voice list.
+    if (!voiceFor(lang) && !retry) { setTimeout(() => speak(text, lang, slow, true), 400); return; }
     const u = new SpeechSynthesisUtterance(text);
     u.lang = LANGS[lang].tts; const v = voiceFor(lang); if (v) u.voice = v;
     u.rate = slow ? 0.6 : 0.92; u.volume = 1;
@@ -923,7 +950,7 @@ document.addEventListener("click", e => {
   if (b.dataset.act === "test") openQuickTest();
 });
 document.addEventListener("keydown", e => {
-  if ($("info").open) return;
+  if ($("info").open || $("vdlg").open) return;
   if (!ov.hidden && FC && !ovSession) {
     if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (FC.deck[FC.i]) { if (!FC.flip) flipFC(); } }
     else if (FC.flip && /^[1-4]$/.test(e.key)) rateFC(+e.key - 1);
@@ -936,6 +963,25 @@ document.addEventListener("keydown", e => {
   else if (e.key === "Escape") s.quit();
   else if (s.phase === "ask" && /^[1-4]$/.test(e.key) && document.activeElement?.tagName !== "INPUT") { const o = s.root.querySelectorAll(".opt")[+e.key - 1]; o && o.click(); }
 });
+const SAMPLE = { it: "Ciao! Benvenuto. Come stai?", es: "¡Hola! Bienvenido. ¿Qué tal?", fr: "Bonjour ! Bienvenue. Comment ça va ?", de: "Hallo! Willkommen. Wie geht's?", en: "Hello! Welcome. How are you?" };
+function renderVoices() {
+  loadVoices();
+  const L = LANGS[S.lang], list = voicesFor(S.lang), cur = voiceFor(S.lang), best = list[0];
+  $("vSub").textContent = `Język: ${L.flag} ${L.name}. Dotknij głosu, aby go odsłuchać i wybrać.`;
+  $("vList").innerHTML = list.length ? list.map(v => { const q = vq(v); return `<button type="button" class="vrow" data-uri="${esc(v.voiceURI)}" aria-pressed="${cur && v.voiceURI === cur.voiceURI}">
+      <span>🔊</span><b>${esc(v.name.replace(/\s*\(.*\)\s*$/, ""))}<br><small>${esc(v.lang)}${v === best ? " · polecany" : ""}</small></b><span class="vbadge ${q >= 3 ? "top" : ""}">${esc(vqLabel(v))}</span></button>`; }).join("")
+    : `<div class="empty" style="padding:16px"><h3>Brak głosu dla tego języka</h3><p>Pobierz go według instrukcji poniżej.</p></div>`;
+  $("vList").querySelectorAll(".vrow").forEach(b => b.onclick = () => { S.voices = S.voices || {}; S.voices[S.lang] = b.dataset.uri; save(); renderVoices(); speak(SAMPLE[S.lang]); });
+  const hasTop = list.some(v => vq(v) >= 3);
+  $("vHelp").innerHTML = IOS
+    ? `${hasTop ? "Masz już głos wysokiej jakości. Inne głosy pobierzesz tak:" : "<b>Chcesz brzmienia jak w Tłumaczu Apple?</b> Pobierz lepszy głos (darmowy, raz na zawsze):"}
+       <ol><li>Ustawienia → Dostępność → Treść mówiona → Głosy</li><li>${esc(L.name)} → wybierz głos z dopiskiem <b>Premium</b> lub <b>Rozszerzony</b> i stuknij ⬇︎</li><li>Zamknij i otwórz ponownie Poliglotę – głos pojawi się na tej liście.</li></ol>
+       <p style="margin:6px 0 0">Tłumacz Apple korzysta z głosów Siri, których iOS nie udostępnia stronom internetowym – głosy Premium brzmią najbliżej.</p>`
+    : `Lepsze głosy możesz doinstalować w ustawieniach systemu (zamiana tekstu na mowę) dla języka: ${esc(L.name)}. W Chrome dostępne są też głosy „Google”.`;
+}
+$("voiceBtn").onclick = () => { renderVoices(); $("vdlg").showModal(); };
+$("vClose").onclick = () => $("vdlg").close();
+if (TTS && TTS.addEventListener) TTS.addEventListener("voiceschanged", () => { if ($("vdlg").open) renderVoices(); });
 $("infoBtn").onclick = () => $("info").showModal();
 $("infoClose").onclick = () => $("info").close();
 $("resetBtn").onclick = () => { if (confirm(`Usunąć cały postęp w języku: ${LANGS[S.lang].name}?`)) { delete S.langs[S.lang]; save(); $("info").close(); applyLang(); } };
