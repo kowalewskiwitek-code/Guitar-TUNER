@@ -29,7 +29,8 @@ jobs:
       - name: Pobierz kanały RSS
         run: |
           mkdir -p "$RUNNER_TEMP/data"
-          node .github/scripts/newsy-fetch.mjs "$RUNNER_TEMP/data/feeds.json"
+          git fetch -q --depth=1 origin newsy-data && git show FETCH_HEAD:feeds.json > "$RUNNER_TEMP/prev.json" || true
+          node .github/scripts/newsy-fetch.mjs "$RUNNER_TEMP/data/feeds.json" "$RUNNER_TEMP/prev.json"
       - name: Opublikuj na gałęzi newsy-data
         run: |
           cd "$RUNNER_TEMP/data"

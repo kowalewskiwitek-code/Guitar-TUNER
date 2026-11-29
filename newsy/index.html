@@ -451,9 +451,9 @@ async function refresh() {
   const live = [];
   for (const s of list) {
     const f = snap && s.type === "rss" && snap.feeds[s.url];
-    if (f && f.ok && snap.generatedAt > Date.now() - 3 * 3600e3) {
+    if (f && f.ok && (f.at || snap.generatedAt) > Date.now() - 12 * 3600e3 && snap.generatedAt > Date.now() - 3 * 3600e3) {
       f.items.slice(0, keep()).forEach(i => results.push({ ...i, src: srcKey(s), srcName: s.name }));
-      S.status[srcKey(s)] = { ok: true, n: f.items.length, at: snap.generatedAt, via: "serwer" }; okCount++; done++;
+      S.status[srcKey(s)] = { ok: true, n: f.items.length, at: f.at || snap.generatedAt, via: f.stale ? "serwer, newsy z " + hhmm(new Date(f.at)) : "serwer" }; okCount++; done++;
     } else live.push(s);
   }
   if (results.length) { mergeResults(results); renderNews(); }
