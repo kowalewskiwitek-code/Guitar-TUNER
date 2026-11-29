@@ -11,7 +11,6 @@ const OUTLETS = {
   oko:      { name: "OKO.press", www: "https://oko.press", x: "oko_press", kw: "oko okopress oko.press" },
   batory:   { name: "Fundacja Batorego", www: "https://www.batory.org.pl", x: "BatoryFoundation", kw: "batory fundacja batorego" },
   panopt:   { name: "Fundacja Panoptykon", www: "https://panoptykon.org", x: "panoptykon", kw: "panoptykon prywatnosc fundacja" },
-  osiat:    { name: "Archiwum Osiatyńskiego", www: "https://archiwumosiatynskiego.pl", kw: "osiatynski prawo praworzadnosc" },
   gazeta:   { name: "Gazeta.pl", www: "https://wiadomosci.gazeta.pl", kw: "gazeta gazeta.pl" },
   wyborcza: { name: "Wyborcza.pl", www: "https://wyborcza.pl", x: "gazeta_wyborcza", kw: "wyborcza gazeta wyborcza gw" },
   onet:     { name: "Onet", www: "https://wiadomosci.onet.pl", x: "OnetWiadomosci", kw: "onet wiadomosci" },
@@ -31,10 +30,7 @@ const OUTLETS = {
 
 const CATALOG = [
   { type: "rss", o: "tvn24", name: "TVN24 · Najnowsze", url: "https://tvn24.pl/najnowsze.xml" },
-  { type: "rss", o: "tvn24", name: "TVN24 · Najważniejsze", url: "https://tvn24.pl/najwazniejsze.xml" },
-  { type: "rss", o: "tvn24", name: "TVN24 · Polska", url: "https://tvn24.pl/polska.xml", kw: "kraj" },
   { type: "rss", o: "tvn24", name: "TVN24 · Świat", url: "https://tvn24.pl/swiat.xml" },
-  { type: "rss", o: "tvn24", name: "TVN24 · Kultura i styl", url: "https://tvn24.pl/kultura-i-styl.xml", kw: "kultura" },
   { type: "rss", o: "konkret", name: "Konkret24 · fact-checking", url: "https://konkret24.tvn24.pl/najnowsze.xml" },
   { type: "rss", o: "polsat", name: "Polsat News · Wszystkie", url: "https://www.polsatnews.pl/rss/wszystkie.xml" },
   { type: "rss", o: "polsat", name: "Polsat News · Polska", url: "https://www.polsatnews.pl/rss/polska.xml", kw: "kraj" },
@@ -42,21 +38,18 @@ const CATALOG = [
   { type: "rss", o: "oko", name: "OKO.press", url: "https://oko.press/feed" },
   { type: "rss", o: "batory", name: "Fundacja Batorego", url: "https://www.batory.org.pl/feed/" },
   { type: "rss", o: "panopt", name: "Fundacja Panoptykon", url: "https://panoptykon.org/rss.xml" },
-  { type: "rss", o: "osiat", name: "Archiwum Osiatyńskiego", url: "https://archiwumosiatynskiego.pl/feed/" },
-  { type: "rss", o: "gazeta", name: "Gazeta.pl · Wiadomości z kraju", url: "https://rss.gazeta.pl/pub/rss/wiadomosci_kraj.htm", kw: "kraj" },
-  { type: "rss", o: "gazeta", name: "Gazeta.pl · Wiadomości ze świata", url: "https://rss.gazeta.pl/pub/rss/wiadomosci_swiat.htm" },
+  { type: "rss", o: "gazeta", name: "Gazeta.pl · Wiadomości", url: "https://wiadomosci.gazeta.pl/pub/rss/wiadomosci.xml", kw: "kraj swiat" },
   { type: "rss", o: "wyborcza", name: "Wyborcza.pl · Najnowsze", url: "https://rss.gazeta.pl/pub/rss/najnowsze_wyborcza.xml" },
-  { type: "rss", o: "wyborcza", name: "Wyborcza.pl · Kultura", url: "https://rss.gazeta.pl/pub/rss/wyborcza_kultura.xml", kw: "kultura" },
+  { type: "rss", o: "wyborcza", name: "Wyborcza.pl · Kultura", url: "https://wyborcza.pl/pub/rss/gazetawyborcza_kultura.xml", kw: "kultura" },
   { type: "rss", o: "onet", name: "Onet · Wiadomości", url: "https://wiadomosci.onet.pl/.feed" },
-  { type: "rss", o: "onet", name: "Onet · Wiadomości z kraju", url: "https://wiadomosci.onet.pl/kraj/.feed", kw: "kraj" },
+  { type: "rss", o: "onet", name: "Onet · Wiadomości z kraju", url: "https://wiadomosci.onet.pl/kraj.feed", kw: "kraj" },
   { type: "rss", o: "onet", name: "Onet · Kultura", url: "https://kultura.onet.pl/.feed", kw: "kultura" },
-  { type: "rss", o: "polityka", name: "Polityka", url: "https://www.polityka.pl/rss" },
+  { type: "rss", o: "polityka", name: "Polityka", url: "https://www.polityka.pl/rss/articles.xml?list=517" },
+  { type: "rss", o: "polityka", name: "Polityka · Kultura", url: "https://www.polityka.pl/rss/articles.xml?list=72", kw: "kultura" },
   { type: "rss", o: "newsweek", name: "Newsweek Polska", url: "https://www.newsweek.pl/rss.xml" },
   { type: "rss", o: "kp", name: "Krytyka Polityczna", url: "https://krytykapolityczna.pl/feed/" },
   { type: "rss", o: "kl", name: "Kultura Liberalna", url: "https://kulturaliberalna.pl/feed/" },
   { type: "rss", o: "liberte", name: "Liberté!", url: "https://liberte.pl/feed/" },
-  { type: "rss", o: "tokfm", name: "TOK FM · Polska", url: "https://www.tokfm.pl/pub/rss/tokfmpl_polska.xml" },
-  { type: "rss", o: "dwut", name: "Dwutygodnik (kultura)", url: "https://www.dwutygodnik.com/rss.xml", kw: "kultura" },
   { type: "rss", o: "notes", name: "Notes from Poland (EN)", url: "https://notesfrompoland.com/feed/" }
 ];
 
@@ -67,6 +60,20 @@ for (const [id, o] of Object.entries(OUTLETS)) {
 }
 for (const c of CATALOG) { const o = OUTLETS[c.o]; if (o) c.kw = [o.kw, c.kw].filter(Boolean).join(" "); }
 
+// Stare adresy (zapisane już w telefonach) → nowe; null = kanał usunięty, bo nie działa.
+g.MOVED_FEEDS = {
+  "https://rss.gazeta.pl/pub/rss/wiadomosci_kraj.htm": "https://wiadomosci.gazeta.pl/pub/rss/wiadomosci.xml",
+  "https://rss.gazeta.pl/pub/rss/wiadomosci_swiat.htm": "https://wiadomosci.gazeta.pl/pub/rss/wiadomosci.xml",
+  "https://rss.gazeta.pl/pub/rss/wyborcza_kultura.xml": "https://wyborcza.pl/pub/rss/gazetawyborcza_kultura.xml",
+  "https://wiadomosci.onet.pl/kraj/.feed": "https://wiadomosci.onet.pl/kraj.feed",
+  "https://www.polityka.pl/rss": "https://www.polityka.pl/rss/articles.xml?list=517",
+  "https://tvn24.pl/najwazniejsze.xml": "https://tvn24.pl/najnowsze.xml",
+  "https://tvn24.pl/polska.xml": "https://tvn24.pl/najnowsze.xml",
+  "https://tvn24.pl/kultura-i-styl.xml": null,
+  "https://archiwumosiatynskiego.pl/feed/": null,
+  "https://www.tokfm.pl/pub/rss/tokfmpl_polska.xml": null,
+  "https://www.dwutygodnik.com/rss.xml": null
+};
 g.OUTLETS = OUTLETS;
 g.CATALOG = CATALOG;
 // Zestaw startowy po pierwszym uruchomieniu.
@@ -75,10 +82,10 @@ g.DEFAULT_SOURCES = [
   "https://www.polsatnews.pl/rss/wszystkie.xml",
   "https://oko.press/feed",
   "https://www.batory.org.pl/feed/",
-  "https://rss.gazeta.pl/pub/rss/wiadomosci_kraj.htm",
+  "https://wiadomosci.gazeta.pl/pub/rss/wiadomosci.xml",
   "https://rss.gazeta.pl/pub/rss/najnowsze_wyborcza.xml",
-  "https://rss.gazeta.pl/pub/rss/wyborcza_kultura.xml",
-  "https://wiadomosci.onet.pl/kraj/.feed",
+  "https://wyborcza.pl/pub/rss/gazetawyborcza_kultura.xml",
+  "https://wiadomosci.onet.pl/kraj.feed",
   "@tvn24", "@oko_press", "@PolsatNewsPL", "@gazeta_wyborcza"
 ];
 })(typeof window !== "undefined" ? window : globalThis);

@@ -306,6 +306,20 @@ const srcKey = s => s.type === "x" ? "x:" + s.handle.toLowerCase() : s.type + ":
 
 let S = load() || { sources: DEFAULT_SOURCES.map(fromSpec), times: DEFAULT_TIMES.slice(), perSource: 3, xBridge: "", proxy: "auto", cache: [], status: {}, lastVisit: 0, fetchedAt: 0 };
 S.status ||= {}; S.cache ||= []; S.times ||= DEFAULT_TIMES.slice(); S.read ||= []; S.saved ||= [];
+// Popraw adresy kanałów, które zmieniły się w katalogu (i usuń martwe), bez dublowania źródeł.
+(function migrate() {
+  const out = [], seen = new Set();
+  for (const src of S.sources) {
+    if (src.type === "rss" && src.url in MOVED_FEEDS) {
+      const to = MOVED_FEEDS[src.url];
+      if (!to) continue;
+      const c = CATALOG.find(c => c.type === "rss" && c.url === to);
+      src.url = to; if (c) src.name = c.name;
+    }
+    const k = srcKey(src); if (seen.has(k)) continue; seen.add(k); out.push(src);
+  }
+  S.sources = out;
+})();
 let filter = "all";
 let prevVisit = S.lastVisit || 0;
 
