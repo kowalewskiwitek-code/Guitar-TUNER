@@ -1,10 +1,13 @@
 // Pobiera wszystkie kanały RSS z newsy/sources.js i zapisuje jeden plik feeds.json,
 // który aplikacja Prasówka wczytuje jednym żądaniem (zamiast łączyć się z każdym portalem).
-// Użycie: node .github/scripts/newsy-fetch.mjs <plik-wyjściowy>
-import { readFileSync, writeFileSync } from "node:fs";
+// Użycie: node .github/scripts/newsy-fetch.mjs <plik-wyjściowy> [poprzedni-feeds.json]
+// Gdy portal chwilowo blokuje pobieranie, zostają jego ostatnie dobre newsy (do 12 godz.).
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import vm from "node:vm";
 
 const out = process.argv[2] || "feeds.json";
+let prev = {};
+try { if (process.argv[3] && existsSync(process.argv[3])) prev = JSON.parse(readFileSync(process.argv[3], "utf8")).feeds || {}; } catch {}
 const ctx = {}; vm.createContext(ctx);
 vm.runInContext(readFileSync(new URL("../../newsy/sources.js", import.meta.url), "utf8"), ctx);
 const urls = [...new Set([...ctx.CATALOG.filter(c => c.type === "rss").map(c => c.url),
@@ -53,15 +56,19 @@ async function get(url) {
     if (!/<(rss|feed|rdf:RDF|channel)[\s>]/i.test(xml)) throw new Error("to nie jest kanał RSS");
     const items = parse(xml);
     if (!items.length) throw new Error("pusty kanał");
-    return { ok: true, items };
+    return { ok: true, at: Date.now(), items };
   } catch (e) { return { ok: false, err: e.name === "AbortError" ? "przekroczony czas" : String(e.message || e) }; }
   finally { clearTimeout(tm); }
 }
 
 const feeds = {};
 const queue = urls.slice();
-await Promise.all(Array.from({ length: 8 }, async () => { while (queue.length) { const u = queue.shift(); feeds[u] = await get(u); } }));
+await Promise.all(Array.from({ length: 6 }, async () => { while (queue.length) { const u = queue.shift(); feeds[u] = await get(u); } }));
+for (const [u, f] of Object.entries(feeds)) {
+  const p = prev[u];
+  if (!f.ok && p && p.ok && p.at && Date.now() - p.at < 12 * 3600e3) feeds[u] = { ...p, stale: f.err };
+}
 writeFileSync(out, JSON.stringify({ generatedAt: Date.now(), feeds }));
-const bad = Object.entries(feeds).filter(([, f]) => !f.ok);
+const bad = Object.entries(feeds).filter(([, f]) => !f.ok || f.stale);
 console.log(`OK ${urls.length - bad.length}/${urls.length}`);
-for (const [u, f] of bad) console.log(`  ✗ ${u} — ${f.err}`);
+for (const [u, f] of bad) console.log(f.stale ? `  ~ ${u} — ${f.stale} (zostają newsy z ${new Date(f.at).toISOString()})` : `  ✗ ${u} — ${f.err}`);
