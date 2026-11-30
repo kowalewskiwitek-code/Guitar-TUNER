@@ -31,7 +31,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/data"
           git fetch -q --depth=1 origin newsy-data && git show FETCH_HEAD:feeds.json > "$RUNNER_TEMP/prev.json" || true
-          node .github/scripts/newsy-fetch.mjs "$RUNNER_TEMP/data/feeds.json" "$RUNNER_TEMP/prev.json"
+          PUSH_OUT="$RUNNER_TEMP/push.json" node .github/scripts/newsy-fetch.mjs "$RUNNER_TEMP/data/feeds.json" "$RUNNER_TEMP/prev.json"
       - name: Opublikuj na gałęzi newsy-data
         run: |
           cd "$RUNNER_TEMP/data"
@@ -41,3 +41,8 @@ jobs:
           git add feeds.json naglowki.txt
           git commit -q -m "Newsy $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" newsy-data
+      # Po opublikowaniu danych, żeby przy błędzie publikacji nie wysłać tych samych artykułów drugi raz.
+      - name: Wyślij powiadomienia push (ntfy)
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: node .github/scripts/newsy-push.mjs "$RUNNER_TEMP/push.json"
