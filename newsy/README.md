@@ -14,3 +14,7 @@ Konta z X: X nie ma darmowego RSS, więc domyślnie konta otwierają się w apli
 ## Szybkie ładowanie
 
 Workflow `.github/workflows/newsy-feeds.yml` co ~10 minut próbuje pobrać wszystkie kanały z `newsy/sources.js` i zapisuje je jako jeden plik `feeds.json` na gałęzi `newsy-data` (jeden commit, nadpisywany). Aplikacja wczytuje go jednym żądaniem z `raw.githubusercontent.com`; na żywo pobiera tylko kanały spoza katalogu. Log workflowu pokazuje, które adresy kanałów nie działają.
+
+## Powiadomienia push o nowych artykułach (ntfy)
+
+Przy każdym odświeżeniu workflow porównuje artykuły ze źródeł z `PUSH_SOURCES` (w `newsy/sources.js`) z poprzednim `feeds.json` i każdy nowy wysyła przez [ntfy.sh](https://ntfy.sh) (aplikacja ntfy na iOS; przy więcej niż 6 naraz — jedno zbiorcze powiadomienie). Kanał ntfy jest w sekrecie repozytorium **`NTFY_TOPIC`** (Settings → Secrets and variables → Actions); bez niego krok powiadomień niczego nie wysyła. Nazwa kanału działa jak hasło — nie umieszczaj jej w kodzie.

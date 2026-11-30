@@ -74,6 +74,11 @@ g.MOVED_FEEDS = {
   "https://www.tokfm.pl/pub/rss/tokfmpl_polska.xml": null,
   "https://www.dwutygodnik.com/rss.xml": null
 };
+// Źródła, z których każdy nowy artykuł wysyła powiadomienie push przez aplikację ntfy (zob. .github/scripts/newsy-push.mjs).
+g.PUSH_SOURCES = [
+  "https://oko.press/feed",
+  "https://www.batory.org.pl/feed/"
+];
 g.OUTLETS = OUTLETS;
 g.CATALOG = CATALOG;
 // Zestaw startowy po pierwszym uruchomieniu.

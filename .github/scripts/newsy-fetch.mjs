@@ -81,6 +81,24 @@ for (const u of ctx.DEFAULT_SOURCES.filter(s => /^https?:/.test(s))) {
   for (const i of top) { seenT.add(i.title); lines.push(`• ${src}: ${i.title}`); }
 }
 writeFileSync(out.replace(/feeds\.json$/, "naglowki.txt"), `Prasówka ${when}\n${lines.join("\n")}\n`);
+// Nowe artykuły do powiadomień push: te z PUSH_SOURCES, których nie było w poprzednim feeds.json.
+// Bez poprzedniego pliku (pierwsze uruchomienie, nowe źródło) nic nie wysyłamy, żeby nie zasypać telefonu.
+const pushOut = process.env.PUSH_OUT;
+if (pushOut) {
+  const fresh = [];
+  for (const u of ctx.PUSH_SOURCES || []) {
+    const f = feeds[u], p = prev[u];
+    if (!f || !f.ok || f.stale || !p || !p.items) continue;
+    const known = new Set(p.items.map(i => i.link || i.title));
+    for (const i of f.items) {
+      if (known.has(i.link || i.title)) continue;
+      if (i.t && Date.now() - i.t > 12 * 3600e3) continue;
+      fresh.push({ source: nameOf(u), title: i.title, link: i.link, t: i.t });
+    }
+  }
+  writeFileSync(pushOut, JSON.stringify(fresh));
+  console.log(`Nowe artykuły do powiadomień: ${fresh.length}`);
+}
 const bad = Object.entries(feeds).filter(([, f]) => !f.ok || f.stale);
 console.log(`OK ${urls.length - bad.length}/${urls.length}`);
 for (const [u, f] of bad) console.log(f.stale ? `  ~ ${u} — ${f.stale} (zostają newsy z ${new Date(f.at).toISOString()})` : `  ✗ ${u} — ${f.err}`);
