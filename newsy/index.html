@@ -292,6 +292,12 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
 
     <div class="card">
       <h3>Czytnik bez reklam</h3>
+      <label class="field" for="openVia" style="margin-top:0">Jak otwierać artykuły</label>
+      <select class="inp" id="openVia">
+        <option value="app">Czytnik Prasówki (⚡ od razu, reszta w oryginale)</option>
+        <option value="skrot">Okno czytania iPhone'a — skrót „Czytaj”</option>
+      </select>
+      <p style="font-size:13px;color:var(--dim)">„Okno czytania iPhone'a” uruchamia skrót <b>Czytaj</b> (ten sam co przy powiadomieniach ntfy): każdy artykuł, także z TVN24, otwiera się od razu w trybie czytania, bez reklam i bez kart w Safari. Po „Gotowe” zostajesz w aplikacji Skróty — wróć gestem w górę. Wymaga skrótu „Czytaj” (instrukcja wyżej, w części o ntfy).</p>
       <label style="display:flex;gap:10px;align-items:center;font-size:15px"><input type="checkbox" id="readerOn" style="width:20px;height:20px"> Otwieraj artykuły w czytniku Prasówki</label>
       <label class="field" for="readerWait">Gdy artykuł nie jest jeszcze gotowy (bez ⚡)</label>
       <select class="inp" id="readerWait">
@@ -629,6 +635,8 @@ $("list").addEventListener("click", e => {
   if (a) {
     const it = shown[a.dataset.open];
     markRead(it);
+    // Okno czytania iPhone'a: skrót „Czytaj” (Pokaż widok WWW z trybem Reader).
+    if (S.openVia === "skrot" && /^https?:/.test(it.link || "")) { e.preventDefault(); location.href = shortcutUrl(it.link); setTimeout(renderNews, 400); return; }
     // Gotowy (⚡) → czytnik od razu; niegotowy → od razu oryginał (chyba że w ustawieniach wybrano czekanie na czytnik).
     if (S.reader !== false && readerable(it) && (readySet.has(it.link) || S.readerWait === "wait")) { e.preventDefault(); openReader(it); }
     else if (S.reader !== false) setTimeout(prefetchArticles, 1000);
@@ -681,6 +689,7 @@ function renderGuide() {
   $("proxy").value = S.proxy;
   $("readerOn").checked = S.reader !== false;
   $("readerWait").value = S.readerWait === "wait" ? "wait" : "fast";
+  $("openVia").value = S.openVia === "skrot" ? "skrot" : "app";
 }
 $("times").addEventListener("change", e => { const i = e.target.dataset.ti; if (i == null || !e.target.value) return; S.times[i] = e.target.value; save(); renderEdition(); renderGuide(); });
 $("perSrc").addEventListener("change", e => { S.perSource = +e.target.value; save(); renderNews(); renderGuide(); });
@@ -688,6 +697,8 @@ $("xBridge").addEventListener("change", e => { S.xBridge = e.target.value.trim()
 $("proxy").addEventListener("change", e => { S.proxy = e.target.value; save(); });
 $("readerOn").addEventListener("change", e => { S.reader = e.target.checked; save(); renderNews(); if (S.reader) prefetchArticles(); });
 $("readerWait").addEventListener("change", e => { S.readerWait = e.target.value; save(); });
+$("openVia").addEventListener("change", e => { S.openVia = e.target.value; save(); });
+const shortcutUrl = link => "shortcuts://run-shortcut?name=" + encodeURIComponent("Czytaj") + "&input=text&text=" + encodeURIComponent(link);
 $("copyList").addEventListener("click", () => copy($("feedList").value, "Skopiowano listę — wklej ją w akcji „Tekst”"));
 $("reset").addEventListener("click", () => { if (!confirm("Przywrócić domyślny zestaw źródeł?")) return; S.sources = DEFAULT_SOURCES.map(fromSpec); save(); renderSources(); refresh(); });
 
