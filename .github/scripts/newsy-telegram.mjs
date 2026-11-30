@@ -40,7 +40,7 @@ function articleButtons(i) {
   let host = ""; try { host = new URL(i.link).hostname; } catch {}
   if (!/^https?:/.test(i.link || "")) return null;
   return NO_READER.test(host) ? [[{ text: "🌐 Otwórz artykuł", url: i.link }]]
-    : [[{ text: "📖 Czytaj", web_app: { url: readerUrl(i) } }, { text: "🌐 Oryginał", url: i.link }]];
+    : [[{ text: "📖 Czytaj", web_app: { url: readerUrl(i) } }]]; // oryginał jest w czytniku pod „Oryginał ↗”
 }
 function teaser(i) {
   let d = (i.desc || "").replace(/\s+/g, " ").trim();
@@ -57,7 +57,7 @@ const digestText = () => {
 };
 const appButton = [[{ text: "📰 Otwórz Prasówkę", web_app: { url: APP } }]];
 async function sendDigest(chat) { const t = digestText(); if (t) await send(chat, t, appButton); }
-const HELP = "Polecenia:\n/teraz — wydanie z najnowszymi nagłówkami\n/stop — wypisz się\n/start — zapisz się ponownie\n\nPrzycisk „📖 Czytaj” otwiera artykuł w czytniku Prasówki bez reklam, wewnątrz Telegrama. Bot sprawdza nowości co ok. 10 minut, więc odpowiedź na polecenie może chwilę potrwać.";
+const HELP = "Polecenia:\n/teraz — wydanie z najnowszymi nagłówkami\n/stop — wypisz się\n/start — zapisz się ponownie\n\nPrzycisk „📖 Czytaj” otwiera artykuł w czytniku Prasówki bez reklam, wewnątrz Telegrama (stronę portalu otworzysz tam przyciskiem „Oryginał ↗”). Bot sprawdza nowości co ok. 10 minut, więc odpowiedź na polecenie może chwilę potrwać.";
 
 // 1) Polecenia od ostatniego razu
 const upd = await api("getUpdates", { offset: state.offset, timeout: 0, allowed_updates: ["message"] });
