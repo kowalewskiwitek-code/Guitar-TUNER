@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 const [pushFile, stateIn, stateOut, digestFile] = process.argv.slice(2);
 const token = (process.env.TELEGRAM_TOKEN || "").trim();
 const readJson = (f, d) => { try { return f && existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) : d; } catch { return d; } };
-const state = Object.assign({ offset: 0, chats: [], lastDigest: "", menu: false }, readJson(stateIn, {}));
+const state = Object.assign({ offset: 0, chats: [], lastDigest: "", menu: false, bot: "" }, readJson(stateIn, {}));
 const save = () => { if (stateOut) writeFileSync(stateOut, JSON.stringify(state)); };
 if (!token) { console.log("Brak sekretu TELEGRAM_TOKEN — bot wyłączony."); save(); process.exit(0); }
 
@@ -35,6 +35,15 @@ async function send(chat, text, buttons) {
   await sleep(350);
   return j.ok;
 }
+// Klikalny tytuł: link do Mini App bota (zarejestrowanej w @BotFather /newapp pod krótką nazwą APP_NAME),
+// który od razu otwiera czytnik; adres artykułu w parametrze startapp (base64url, maks. 512 znaków).
+const APP_NAME = "prasowka";
+const titleLink = i => {
+  if (!state.bot || !/^https?:/.test(i.link || "")) return "";
+  const p = Buffer.from(i.link, "utf8").toString("base64url");
+  return p.length <= 512 ? `https://t.me/${state.bot}/${APP_NAME}?startapp=${p}` : "";
+};
+const titleHtml = i => { const l = titleLink(i); return l ? `<a href="${esc(l)}">${esc(i.title)}</a>` : esc(i.title); };
 const readerUrl = i => APP + "?" + new URLSearchParams({ czytaj: i.link, t: i.title, zr: i.source, d: String(i.t || "") });
 function articleButtons(i) {
   let host = ""; try { host = new URL(i.link).hostname; } catch {}
@@ -58,6 +67,9 @@ const digestText = () => {
 const appButton = [[{ text: "📰 Otwórz Prasówkę", web_app: { url: APP } }]];
 async function sendDigest(chat) { const t = digestText(); if (t) await send(chat, t, appButton); }
 const HELP = "Polecenia:\n/teraz — wydanie z najnowszymi nagłówkami\n/stop — wypisz się\n/start — zapisz się ponownie\n\nPrzycisk „📖 Czytaj” otwiera artykuł w czytniku Prasówki bez reklam, wewnątrz Telegrama (stronę portalu otworzysz tam przyciskiem „Oryginał ↗”). Bot sprawdza nowości co ok. 10 minut, więc odpowiedź na polecenie może chwilę potrwać.";
+
+// 0) Login bota (do linków Mini App w tytułach)
+if (!state.bot) { const me = await api("getMe"); if (me.ok && me.result?.username) state.bot = me.result.username; }
 
 // 1) Polecenia od ostatniego razu
 const upd = await api("getUpdates", { offset: state.offset, timeout: 0, allowed_updates: ["message"] });
@@ -91,7 +103,7 @@ let sent = 0;
 if (items.length && state.chats.length) {
   for (const chat of [...state.chats]) {
     if (items.length <= MAX) {
-      for (const i of items) if (await send(chat, `<b>${esc(i.source)}</b>\n${esc(i.title)}${teaser(i)}`, articleButtons(i))) sent++;
+      for (const i of items) if (await send(chat, `<b>${esc(i.source)}</b>\n${titleHtml(i)}${teaser(i)}`, articleButtons(i))) sent++;
     } else {
       const list = items.slice(0, 25).map(i => `• <b>${esc(i.source)}</b>: ${esc(i.title)}`).join("\n");
       if (await send(chat, `📰 <b>${items.length} nowych artykułów</b>\n\n${list}`, appButton)) sent++;
