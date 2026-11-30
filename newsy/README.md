@@ -21,4 +21,4 @@ Przy każdym odświeżeniu workflow porównuje artykuły ze źródeł z `PUSH_SO
 
 ## Bot Telegrama
 
-`.github/scripts/newsy-telegram.mjs` działa przy każdym odświeżeniu (co ok. 10 min): odbiera polecenia `/start`, `/stop`, `/teraz`, wysyła każdy nowy artykuł z `PUSH_SOURCES` (tytuł, zajawka, przyciski „📖 Czytaj” — czytnik Prasówki jako Mini App w Telegramie — i „🌐 Oryginał”) oraz wydania o 7:00, 12:00, 17:00 i 19:30. Token bota w sekrecie **`TELEGRAM_TOKEN`**; stan (zapisane czaty, ostatnie wydanie, offset poleceń) w `telegram.json` na gałęzi `newsy-data`.
+`.github/scripts/newsy-telegram.mjs` działa przy każdym odświeżeniu (co ok. 10 min): odbiera polecenia `/start`, `/stop`, `/teraz`, wysyła każdy nowy artykuł z `PUSH_SOURCES` (tytuł, zajawka, przycisk „📖 Czytaj” — czytnik Prasówki jako Mini App w Telegramie, z linkiem do oryginału w środku) oraz wydania o 7:00, 12:00, 17:00 i 19:30. Token bota w sekrecie **`TELEGRAM_TOKEN`**; stan (zapisane czaty, ostatnie wydanie, offset poleceń) w `telegram.json` na gałęzi `newsy-data`.
