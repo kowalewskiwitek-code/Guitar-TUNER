@@ -1,11 +1,12 @@
-# Prasówka: co ~10 minut pobiera kanały RSS i zapisuje je jako jeden plik feeds.json
+# Prasówka: co ~30 minut pobiera kanały RSS i zapisuje je jako jeden plik feeds.json
 # na osobnej gałęzi "newsy-data" (jeden commit, bez historii), skąd aplikacja czyta go przez raw.githubusercontent.com.
 name: Prasówka – pobieranie newsów
 
 on:
   schedule:
-    # GitHub pomija część zaplanowanych przebiegów, więc próbujemy często i poza pełnymi godzinami.
-    - cron: "3,13,23,33,43,53 * * * *"
+    # Co 30 minut, poza pełnymi godzinami (GitHub bywa wtedy zatłoczony i pomija przebiegi).
+    # Główny „budzik” to zadanie w cron-job.org — tam ustaw ten sam interwał.
+    - cron: "13,43 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
