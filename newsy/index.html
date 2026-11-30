@@ -842,7 +842,7 @@ function stripClutter(doc) {
 }
 let readerToken = 0, readerText = "";
 function readerHead(it) {
-  return `<div class="art-meta"><span class="src">${esc(it.srcName)}</span> · ${esc(ago(it.t))}</div><h1 class="art-title">${esc(it.title)}</h1>`;
+  return `<div class="art-meta"><span class="src">${esc(it.srcName)}</span>${it.t ? " · " + esc(ago(it.t)) : ""}</div><h1 class="art-title">${esc(it.title)}</h1>`;
 }
 /* Artykuły przygotowane do czytnika trzymamy tylko w tym telefonie (Cache Storage). */
 const ART_CACHE = "prasowka-articles";
@@ -890,7 +890,7 @@ async function extractArticle(it, background) {
   if (text.length < 300) throw new Error("za mało treści");
   const body = sanitizeArticle(art.content, it.link);
   const speak = [it.title, ...[...body.querySelectorAll("p, h2, h3, li, blockquote")].map(e => e.textContent.trim())].filter(Boolean).join("\n");
-  return { html: body.innerHTML, speak, len: text.length, at: Date.now() };
+  return { html: body.innerHTML, speak, len: text.length, at: Date.now(), title: (art.title || "").trim() };
 }
 // Zwraca gotowy artykuł z pamięci telefonu albo pobiera go (jedno pobranie naraz dla danego linku).
 function getArticle(it, background) {
@@ -934,6 +934,7 @@ async function loadReadySet() {
   try { for (const k of await (await caches.open(ART_CACHE)).keys()) readySet.add(new URL(k.url).searchParams.get("u")); renderNews(); } catch {}
 }
 function showArticle(it, d) {
+  if (!it.title && d.title) it = { ...it, title: d.title }; // link z Telegrama niesie tylko adres
   readerText = d.speak;
   const body = sanitizeArticle(d.html, it.link);
   $("rBody").innerHTML = readerHead(it);
@@ -1049,8 +1050,21 @@ $("refresh").onclick = refresh;
 
 importFromHash();
 // Link z powiadomienia ntfy: #czytaj=<adres>&t=<tytuł>&zr=<źródło>&d=<czas> → od razu czytnik z tym artykułem.
+// Klikalny tytuł w bocie Telegrama: Mini App z parametrem startapp = adres artykułu w base64url.
+const tgStartLink = (() => {
+  const p = new URLSearchParams(location.search).get("tgWebAppStartParam") || new URLSearchParams(location.hash.slice(1)).get("tgWebAppStartParam");
+  if (!p || !/^[\w-]+$/.test(p)) return null;
+  try {
+    const b = atob(p.replace(/-/g, "+").replace(/_/g, "/"));
+    const link = new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0)));
+    return /^https?:\/\//.test(link) ? link : null;
+  } catch { return null; }
+})();
 // Ten sam artykuł może przyjść jako ?czytaj=… (bot Telegrama — Telegram dopisuje własne dane po #).
-const readParam = (() => {
+const readParam = tgStartLink ? (() => {
+  const hit = S.cache.find(i => i.link === tgStartLink);
+  return hit ? { ...hit } : { link: tgStartLink, title: "", srcName: hostName(tgStartLink), t: 0, desc: "" };
+})() : (() => {
   const fromQuery = new URLSearchParams(location.search).has("czytaj");
   if (!fromQuery && !location.hash.startsWith("#czytaj=")) return null;
   const q = fromQuery ? new URLSearchParams(location.search) : new URLSearchParams(location.hash.slice(1));
