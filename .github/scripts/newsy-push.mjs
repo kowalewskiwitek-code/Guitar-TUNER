@@ -22,8 +22,17 @@ function clickFor(i) {
   const q = new URLSearchParams({ czytaj: i.link, t: i.title, zr: i.source, d: String(i.t || "") });
   return APP + "#" + q.toString();
 }
+// Zajawka: opis z RSS (podawany przez portal), skrócony do pełnych zdań, ok. 300 znaków.
+function teaser(i) {
+  let d = (i.desc || "").replace(/\s+/g, " ").trim();
+  if (!d || d === i.title || d.length < 20) return "";
+  // Opis powtarzający tytuł jako osobne zdanie („Tytuł. Dalej…”) — tytuł usuwamy; zwykły początek zdania zostawiamy.
+  if (d.startsWith(i.title) && /^[.:!?–-]/.test(d.slice(i.title.length).trim())) d = d.slice(i.title.length).replace(/^[\s.:!?–-]+/, "");
+  if (d.length > 300) { const cut = d.slice(0, 300); const end = cut.lastIndexOf(". "); d = end > 120 ? cut.slice(0, end + 1) : cut.replace(/\s+\S*$/, "") + "…"; }
+  return "\n\n" + d;
+}
 const messages = items.length <= MAX
-  ? items.map(i => ({ title: i.source, message: i.title, click: clickFor(i), tags: ["newspaper"] }))
+  ? items.map(i => ({ title: i.source, message: i.title + teaser(i), click: clickFor(i), tags: ["newspaper"] }))
   : [{ title: `Prasówka: ${items.length} nowych artykułów`, message: items.map(i => `• ${i.source}: ${i.title}`).join("\n").slice(0, 3500), click: APP, tags: ["newspaper"] }];
 
 let sent = 0;

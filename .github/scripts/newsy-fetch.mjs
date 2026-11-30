@@ -93,7 +93,7 @@ if (pushOut) {
     for (const i of f.items) {
       if (known.has(i.link || i.title)) continue;
       if (i.t && Date.now() - i.t > 12 * 3600e3) continue;
-      fresh.push({ source: nameOf(u), title: i.title, link: i.link, t: i.t });
+      fresh.push({ source: nameOf(u), title: i.title, link: i.link, t: i.t, desc: i.desc || "" });
     }
   }
   writeFileSync(pushOut, JSON.stringify(fresh));
