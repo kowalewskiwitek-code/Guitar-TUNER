@@ -1049,10 +1049,12 @@ $("refresh").onclick = refresh;
 
 importFromHash();
 // Link z powiadomienia ntfy: #czytaj=<adres>&t=<tytuł>&zr=<źródło>&d=<czas> → od razu czytnik z tym artykułem.
+// Ten sam artykuł może przyjść jako ?czytaj=… (bot Telegrama — Telegram dopisuje własne dane po #).
 const readParam = (() => {
-  if (!location.hash.startsWith("#czytaj=")) return null;
-  const q = new URLSearchParams(location.hash.slice(1));
-  history.replaceState(null, "", location.pathname);
+  const fromQuery = new URLSearchParams(location.search).has("czytaj");
+  if (!fromQuery && !location.hash.startsWith("#czytaj=")) return null;
+  const q = fromQuery ? new URLSearchParams(location.search) : new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null, "", location.pathname + (fromQuery ? location.hash : ""));
   const link = q.get("czytaj") || "";
   return /^https?:\/\//.test(link) ? { link, title: q.get("t") || hostName(link), srcName: q.get("zr") || hostName(link), t: +q.get("d") || 0, desc: "" } : null;
 })();
