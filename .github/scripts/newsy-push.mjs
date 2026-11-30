@@ -31,11 +31,16 @@ function teaser(i) {
   if (d.length > 300) { const cut = d.slice(0, 300); const end = cut.lastIndexOf(". "); d = end > 120 ? cut.slice(0, end + 1) : cut.replace(/\s+\S*$/, "") + "…"; }
   return "\n\n" + d;
 }
+const SHORTCUT = "Czytaj";
+const readWindow = i => /^https?:/.test(i.link || "")
+  ? `shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT)}&input=text&text=${encodeURIComponent(i.link)}` : "";
 const messages = items.length <= MAX
-  // Bez „click”: stuknięcie otwiera tylko ntfy (z zajawką), żadnych nowych kart w Safari.
-  // Czytanie od razu — opcjonalny przycisk widoczny po przytrzymaniu powiadomienia.
+  // Stuknięcie uruchamia skrót iOS „Czytaj” (jedna akcja: Pokaż widok WWW z trybem Reader) —
+  // artykuł otwiera się w osobnym oknie bez reklam, bez nowych kart w Safari.
+  // Zapasowo po przytrzymaniu: przycisk „Safari” (czytnik Prasówki albo oryginał).
   ? items.map(i => ({ title: i.source, message: i.title + teaser(i), tags: ["newspaper"],
-      actions: [{ action: "view", label: "Czytaj w Safari", url: clickFor(i), clear: true }] }))
+      ...(readWindow(i) ? { click: readWindow(i) } : {}),
+      actions: [{ action: "view", label: "Safari", url: clickFor(i), clear: true }] }))
   : [{ title: `Prasówka: ${items.length} nowych artykułów`, message: items.map(i => `• ${i.source}: ${i.title}`).join("\n").slice(0, 3500), tags: ["newspaper"] }];
 
 let sent = 0;
