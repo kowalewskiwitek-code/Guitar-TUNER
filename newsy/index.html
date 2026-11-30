@@ -286,7 +286,7 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
         <option value="fast">Otwórz od razu oryginał — bez czekania</option>
         <option value="wait">Poczekaj na czytnik</option>
       </select>
-      <p style="font-size:13px;color:var(--dim)">Czytnik pobiera artykuł i pokazuje sam tekst i zdjęcia — bez reklam, wyskakujących okienek i banerów o ciasteczkach. Artykuły płatne pokażą tylko początek; wtedy stuknij „Oryginał ↗”. Strony pobierane są przez te same publiczne pośredniki co kanały, więc widzą one adres czytanego artykułu.</p>
+      <p style="font-size:13px;color:var(--dim)">Czytnik pobiera artykuł i pokazuje sam tekst i zdjęcia — bez reklam, wyskakujących okienek i banerów o ciasteczkach. Artykuły płatne pokażą tylko początek; wtedy stuknij „Oryginał ↗”. Artykuły pobiera serwis Jina Reader (r.jina.ai), a zapasowo publiczne pośredniki — widzą one adres czytanego artykułu.</p>
     </div>
 
     <div class="card">
@@ -838,8 +838,27 @@ async function artPut(link, d) {
   if (!canCache) return;
   try { await (await caches.open(ART_CACHE)).put(artKey(link), new Response(JSON.stringify(d), { headers: { "content-type": "application/json" } })); } catch {}
 }
-async function extractArticle(it) {
-  const [, html] = await Promise.all([loadReadability(), fetchRaw(it.link, t => t.length > 500 && /<(html|body|p)[\s>]/i.test(t))]);
+// Strona artykułu: najpierw Jina Reader w trybie HTML (sprawdzone w przeglądarce 2026-11-30: wszystkie portale, 0,2–0,6 s),
+// potem zwykłe drogi (bezpośrednio / pośredniki). Jina bez klucza przyjmuje ok. 20 zapytań na minutę,
+// więc pobieranie w tle robi odstępy, a stuknięty artykuł idzie bez czekania.
+const isPage = t => t.length > 500 && /<(html|body|p)[\s>]/i.test(t);
+let jinaNext = 0, jinaPauseUntil = 0;
+async function fetchArticleHtml(url, background) {
+  if (Date.now() > jinaPauseUntil) {
+    if (background) { const wait = jinaNext - Date.now(); jinaNext = Math.max(Date.now(), jinaNext) + 3200; if (wait > 0) await new Promise(r => setTimeout(r, wait)); }
+    try {
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 12000);
+      try {
+        const r = await fetch("https://r.jina.ai/" + url, { headers: { "x-return-format": "html" }, signal: ctl.signal });
+        if (r.status === 429) jinaPauseUntil = Date.now() + 60000;
+        if (r.ok) { const t = await r.text(); if (isPage(t)) return t; }
+      } finally { clearTimeout(tm); }
+    } catch {}
+  }
+  return fetchRaw(url, isPage);
+}
+async function extractArticle(it, background) {
+  const [, html] = await Promise.all([loadReadability(), fetchArticleHtml(it.link, background)]);
   const doc = new DOMParser().parseFromString(html, "text/html");
   const baseEl = doc.createElement("base"); baseEl.href = it.link; doc.head.prepend(baseEl);
   stripClutter(doc);
@@ -859,7 +878,7 @@ function getArticle(it, background) {
     if (hit) return hit;
     const failedAt = artFail.get(link);
     if (background && failedAt && Date.now() - failedAt < 3600e3) throw new Error("wcześniej się nie udało");
-    try { const d = await extractArticle(it); await artPut(link, d); artFail.delete(link); return d; }
+    try { const d = await extractArticle(it, background); await artPut(link, d); artFail.delete(link); return d; }
     catch (e) { artFail.set(link, Date.now()); throw e; }
   })();
   artFlight.set(link, p);
@@ -869,13 +888,13 @@ function getArticle(it, background) {
 const readerable = it => /^https?:/.test(it.link || "") && !/(^|\.)(x|twitter)\.com$/.test(hostOf(it.link));
 let prefetching = false, renderT;
 const renderSoon = () => { clearTimeout(renderT); renderT = setTimeout(() => { if ($("reader").hidden) renderNews(); }, 600); };
-// W tle przygotowuje do czytnika najnowsze nieprzeczytane artykuły z bieżącego wydania (po 2 naraz).
+// W tle przygotowuje do czytnika najnowsze nieprzeczytane artykuły z bieżącego wydania (po kolei, z odstępami).
 async function prefetchArticles() {
   if (prefetching || S.reader === false || document.hidden) return;
   prefetching = true;
   try {
     const queue = visibleItems().filter(i => readerable(i) && !isRead(i) && !readySet.has(i.link)).slice(0, 15);
-    await Promise.all([0, 1].map(async () => {
+    await Promise.all([0].map(async () => {
       while (queue.length && !document.hidden && S.reader !== false) {
         const it = queue.shift();
         try { await getArticle(it, true); renderSoon(); } catch {}

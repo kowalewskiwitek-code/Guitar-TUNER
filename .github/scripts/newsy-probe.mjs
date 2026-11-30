@@ -1,36 +1,28 @@
-// Tymczasowe: testuje drogi pobierania artykułów z wnętrza przeglądarki na adresie Prasówki (prawdziwe zasady CORS).
+// Tymczasowe: uruchamia Prasówkę z tej gałęzi (localhost) w przeglądarce z prawdziwą siecią i sprawdza ⚡ oraz czytnik.
 import { chromium, devices } from "playwright";
+import { spawn } from "node:child_process";
+const srv = spawn("python3", ["-m", "http.server", "8000"], { cwd: "newsy", stdio: "ignore" });
+await new Promise(r => setTimeout(r, 1500));
 const b = await chromium.launch();
 const p = await (await b.newContext({ ...devices["iPhone 15"] })).newPage();
-p.on("console", m => { if (m.type() === "error" && /CORS/.test(m.text())) console.log("CORSMSG", m.text().replace(/'https:[^']*'/, "URL").slice(0, 400)); });
-await p.goto("https://kowalewskiwitek-code.github.io/Guitar-TUNER/newsy/?probe=" + Date.now());
-await p.waitForTimeout(3000);
-const feeds = await (await fetch("https://raw.githubusercontent.com/kowalewskiwitek-code/Guitar-TUNER/newsy-data/feeds.json")).json();
-const links = ["https://oko.press/feed", "https://www.polsatnews.pl/rss/wszystkie.xml", "https://wiadomosci.onet.pl/kraj.feed", "https://tvn24.pl/najnowsze.xml", "https://wiadomosci.gazeta.pl/pub/rss/wiadomosci.xml"].map(f => feeds.feeds[f]?.items?.[0]?.link).filter(Boolean);
-const routes = {
-  "cors.lol": "https://api.cors.lol/?url=",
-  "jina": "https://r.jina.ai/",
-  "jina-enc": "J",
-  "allorigins-get": "https://api.allorigins.win/get?url=",
-  "codetabs": "https://api.codetabs.com/v1/proxy/?quest=",
-  "corsproxy.io": "https://corsproxy.io/?url=",
-};
-for (const [name, pre] of Object.entries(routes)) {
-  const res = await p.evaluate(async ({ links, pre, name }) => {
-    const out = [];
-    for (const l of links) {
-      const url = name === "jina" ? pre + l : name === "jina-enc" ? "https://r.jina.ai/" + l : pre + encodeURIComponent(l);
-      const t0 = performance.now();
-      try {
-        const r = await fetch(url, { signal: AbortSignal.timeout(12000), headers: name === "jina-enc" ? { "x-return-format": "html" } : {} });
-        const t = await r.text(); out.push(`${r.status}/${Math.round(t.length / 1024)}k/${Math.round(performance.now() - t0)}ms`);
-      } catch (e) { out.push(`ERR ${e.name}/${Math.round(performance.now() - t0)}ms`); }
-    }
-    return out.join(" | ");
-  }, { links, pre, name });
-  console.log(`ROUTE ${name}: ${res}`);
+p.on("pageerror", e => console.log("PAGEERROR", e.message));
+let jina = {};
+p.on("response", r => { const u = r.url(); if (u.startsWith("https://r.jina.ai/")) jina[r.status()] = (jina[r.status()] || 0) + 1; });
+await p.goto("http://localhost:8000/");
+for (let s = 15; s <= 75; s += 15) {
+  await p.waitForTimeout(15000);
+  const st = await p.evaluate(() => ({ items: document.querySelectorAll(".item").length, ready: document.querySelectorAll(".item .ready").length, readySet: readySet.size, fails: artFail.size, status: document.getElementById("status").textContent }));
+  console.log("STATE", s + "s", JSON.stringify(st), "jina:", JSON.stringify(jina));
 }
-// nagłówki odpowiedzi cors.lol widziane spoza przeglądarki
-const r = await fetch("https://api.cors.lol/?url=" + encodeURIComponent(links[0]), { headers: { origin: "https://kowalewskiwitek-code.github.io" } });
-console.log("CORSLOL-HEADERS", JSON.stringify([...r.headers].filter(([k]) => /access-control|vary|content-type/.test(k))));
-await b.close();
+const readyLinks = await p.evaluate(() => [...readySet]);
+console.log("READY", readyLinks.map(u => new URL(u).hostname).join(", "));
+const fails = await p.evaluate(() => [...artFail.keys()]);
+console.log("FAILED", fails.map(u => new URL(u).hostname).join(", "));
+// otwórz pierwszy gotowy w czytniku
+const idx = await p.evaluate(() => shown.findIndex(i => readySet.has(i.link)));
+if (idx >= 0) {
+  const t0 = Date.now(); await p.locator(".item a").nth(idx).click(); await p.waitForSelector(".art", { timeout: 5000 });
+  const txt = await p.innerText(".art");
+  console.log("READER", (Date.now() - t0) + "ms", txt.length + " zn.", JSON.stringify(txt.slice(0, 200)));
+}
+await b.close(); srv.kill();
