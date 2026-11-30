@@ -32,8 +32,11 @@ function teaser(i) {
   return "\n\n" + d;
 }
 const messages = items.length <= MAX
-  ? items.map(i => ({ title: i.source, message: i.title + teaser(i), click: clickFor(i), tags: ["newspaper"] }))
-  : [{ title: `Prasówka: ${items.length} nowych artykułów`, message: items.map(i => `• ${i.source}: ${i.title}`).join("\n").slice(0, 3500), click: APP, tags: ["newspaper"] }];
+  // Bez „click”: stuknięcie otwiera tylko ntfy (z zajawką), żadnych nowych kart w Safari.
+  // Czytanie od razu — opcjonalny przycisk widoczny po przytrzymaniu powiadomienia.
+  ? items.map(i => ({ title: i.source, message: i.title + teaser(i), tags: ["newspaper"],
+      actions: [{ action: "view", label: "Czytaj w Safari", url: clickFor(i), clear: true }] }))
+  : [{ title: `Prasówka: ${items.length} nowych artykułów`, message: items.map(i => `• ${i.source}: ${i.title}`).join("\n").slice(0, 3500), tags: ["newspaper"] }];
 
 let sent = 0;
 for (const m of messages) {
