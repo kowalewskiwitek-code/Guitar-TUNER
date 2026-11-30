@@ -280,7 +280,7 @@ nav.tabs button[aria-selected="true"] { color: var(--accent); }
 
     <div class="card">
       <h3>Powiadomienia o nowych artykułach (ntfy)</h3>
-      <p style="margin-top:0">Każdy nowy artykuł z wybranych źródeł (teraz: OKO.press i Fundacja Batorego) może przyjść jako osobne powiadomienie — stuknięcie otwiera ten artykuł. Działa przez darmową aplikację <b>ntfy</b>.</p>
+      <p style="margin-top:0">Każdy nowy artykuł z wybranych źródeł (teraz: TVN24, Polsat News, OKO.press, Fundacja Batorego, Gazeta.pl, Wyborcza, Wyborcza Kultura i Onet – Kraj) może przyjść jako osobne powiadomienie — stuknięcie otwiera ten artykuł w czytniku Prasówki (w Safari; TVN24 i Wyborcza w oryginale). Działa przez darmową aplikację <b>ntfy</b>.</p>
       <ol>
         <li>Zainstaluj <b>ntfy</b> z App Store.</li>
         <li>W ntfy stuknij <b>+</b>, wpisz <b>nazwę kanału</b> (dostaniesz ją od osoby, która prowadzi Prasówkę — działa jak hasło, nie publikuj jej) i stuknij <b>Subskrybuj</b>.</li>
@@ -1036,9 +1036,18 @@ document.querySelectorAll("nav.tabs button").forEach(b => b.addEventListener("cl
 $("refresh").onclick = refresh;
 
 importFromHash();
+// Link z powiadomienia ntfy: #czytaj=<adres>&t=<tytuł>&zr=<źródło>&d=<czas> → od razu czytnik z tym artykułem.
+const readParam = (() => {
+  if (!location.hash.startsWith("#czytaj=")) return null;
+  const q = new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null, "", location.pathname);
+  const link = q.get("czytaj") || "";
+  return /^https?:\/\//.test(link) ? { link, title: q.get("t") || hostName(link), srcName: q.get("zr") || hostName(link), t: +q.get("d") || 0, desc: "" } : null;
+})();
 renderEdition(); renderSources(); renderNews();
 if (S.fetchedAt) $("status").textContent = `Ostatnia aktualizacja ${hhmm(new Date(S.fetchedAt))}`;
 S.lastVisit = Date.now(); save();
+if (readParam) { markRead(readParam); openReader(readParam); }
 // odśwież przy starcie, jeśli od ostatniego pobrania minęło wydanie albo 15 min
 loadReadySet();
 if (!S.fetchedAt || S.fetchedAt < currentEdition().cur.getTime() || Date.now() - S.fetchedAt > 15 * 60000) refresh();

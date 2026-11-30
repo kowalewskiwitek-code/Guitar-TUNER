@@ -11,9 +11,19 @@ const items = JSON.parse(readFileSync(file, "utf8")).sort((a, b) => (a.t || 0) -
 if (!items.length) { console.log("Brak nowych artykułów."); process.exit(0); }
 
 const APP = "https://kowalewskiwitek-code.github.io/Guitar-TUNER/newsy/";
-const MAX = 6; // więcej naraz → jedno zbiorcze powiadomienie zamiast serii
+const MAX = 8; // więcej naraz → jedno zbiorcze powiadomienie zamiast serii
+// Stuknięcie otwiera Prasówkę (w Safari) z artykułem od razu w czytniku bez reklam.
+// TVN24 blokuje pobieranie, a Wyborcza jest płatna — dla nich link do oryginału.
+const NO_READER = /(^|\.)(tvn24\.pl|wyborcza\.pl)$/;
+function clickFor(i) {
+  if (!/^https?:/.test(i.link || "")) return APP;
+  let host = ""; try { host = new URL(i.link).hostname; } catch {}
+  if (NO_READER.test(host)) return i.link;
+  const q = new URLSearchParams({ czytaj: i.link, t: i.title, zr: i.source, d: String(i.t || "") });
+  return APP + "#" + q.toString();
+}
 const messages = items.length <= MAX
-  ? items.map(i => ({ title: i.source, message: i.title, click: /^https?:/.test(i.link) ? i.link : APP, tags: ["newspaper"] }))
+  ? items.map(i => ({ title: i.source, message: i.title, click: clickFor(i), tags: ["newspaper"] }))
   : [{ title: `Prasówka: ${items.length} nowych artykułów`, message: items.map(i => `• ${i.source}: ${i.title}`).join("\n").slice(0, 3500), click: APP, tags: ["newspaper"] }];
 
 let sent = 0;

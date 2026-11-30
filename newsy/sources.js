@@ -77,7 +77,13 @@ g.MOVED_FEEDS = {
 // Źródła, z których każdy nowy artykuł wysyła powiadomienie push przez aplikację ntfy (zob. .github/scripts/newsy-push.mjs).
 g.PUSH_SOURCES = [
   "https://oko.press/feed",
-  "https://www.batory.org.pl/feed/"
+  "https://www.batory.org.pl/feed/",
+  "https://wiadomosci.onet.pl/kraj.feed",
+  "https://www.polsatnews.pl/rss/wszystkie.xml",
+  "https://tvn24.pl/najnowsze.xml",
+  "https://wiadomosci.gazeta.pl/pub/rss/wiadomosci.xml",
+  "https://rss.gazeta.pl/pub/rss/najnowsze_wyborcza.xml",
+  "https://wyborcza.pl/pub/rss/gazetawyborcza_kultura.xml"
 ];
 g.OUTLETS = OUTLETS;
 g.CATALOG = CATALOG;
