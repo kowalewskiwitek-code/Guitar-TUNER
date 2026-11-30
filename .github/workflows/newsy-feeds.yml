@@ -31,14 +31,21 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/data"
           git fetch -q --depth=1 origin newsy-data && git show FETCH_HEAD:feeds.json > "$RUNNER_TEMP/prev.json" || true
+          git show FETCH_HEAD:telegram.json > "$RUNNER_TEMP/prev-telegram.json" 2>/dev/null || true
           PUSH_OUT="$RUNNER_TEMP/push.json" node .github/scripts/newsy-fetch.mjs "$RUNNER_TEMP/data/feeds.json" "$RUNNER_TEMP/prev.json"
+      # Bot Telegrama: polecenia, nowe artykuły, wydania; jego stan trafia do telegram.json publikowanego niżej.
+      - name: Bot Telegrama
+        continue-on-error: true
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        run: node .github/scripts/newsy-telegram.mjs "$RUNNER_TEMP/push.json" "$RUNNER_TEMP/prev-telegram.json" "$RUNNER_TEMP/data/telegram.json" "$RUNNER_TEMP/data/naglowki.txt"
       - name: Opublikuj na gałęzi newsy-data
         run: |
           cd "$RUNNER_TEMP/data"
           git init -q -b newsy-data
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add feeds.json naglowki.txt
+          git add -A
           git commit -q -m "Newsy $(date -u +%Y-%m-%dT%H:%MZ)"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" newsy-data
       # Po opublikowaniu danych, żeby przy błędzie publikacji nie wysłać tych samych artykułów drugi raz.

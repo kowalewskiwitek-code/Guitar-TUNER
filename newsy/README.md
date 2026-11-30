@@ -18,3 +18,7 @@ Workflow `.github/workflows/newsy-feeds.yml` co ~10 minut próbuje pobrać wszys
 ## Powiadomienia push o nowych artykułach (ntfy)
 
 Przy każdym odświeżeniu workflow porównuje artykuły ze źródeł z `PUSH_SOURCES` (w `newsy/sources.js`) z poprzednim `feeds.json` i każdy nowy wysyła przez [ntfy.sh](https://ntfy.sh) — tytuł artykułu i zajawkę z opisu RSS (do ok. 300 znaków, pełne zdania); stuknięcie uruchamia skrót iOS „Czytaj” (Pokaż widok WWW + tryb Reader), który pokazuje artykuł w osobnym oknie bez kart w Safari; zapasowy przycisk „Safari” otwiera czytnik Prasówki (aplikacja ntfy na iOS; przy więcej niż 6 naraz — jedno zbiorcze powiadomienie). Kanał ntfy jest w sekrecie repozytorium **`NTFY_TOPIC`** (Settings → Secrets and variables → Actions); bez niego krok powiadomień niczego nie wysyła. Nazwa kanału działa jak hasło — nie umieszczaj jej w kodzie.
+
+## Bot Telegrama
+
+`.github/scripts/newsy-telegram.mjs` działa przy każdym odświeżeniu (co ok. 10 min): odbiera polecenia `/start`, `/stop`, `/teraz`, wysyła każdy nowy artykuł z `PUSH_SOURCES` (tytuł, zajawka, przyciski „📖 Czytaj” — czytnik Prasówki jako Mini App w Telegramie — i „🌐 Oryginał”) oraz wydania o 7:00, 12:00, 17:00 i 19:30. Token bota w sekrecie **`TELEGRAM_TOKEN`**; stan (zapisane czaty, ostatnie wydanie, offset poleceń) w `telegram.json` na gałęzi `newsy-data`.
