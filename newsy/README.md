@@ -17,4 +17,4 @@ Workflow `.github/workflows/newsy-feeds.yml` co ~10 minut próbuje pobrać wszys
 
 ## Powiadomienia push o nowych artykułach (ntfy)
 
-Przy każdym odświeżeniu workflow porównuje artykuły ze źródeł z `PUSH_SOURCES` (w `newsy/sources.js`) z poprzednim `feeds.json` i każdy nowy wysyła przez [ntfy.sh](https://ntfy.sh) (aplikacja ntfy na iOS; przy więcej niż 6 naraz — jedno zbiorcze powiadomienie). Kanał ntfy jest w sekrecie repozytorium **`NTFY_TOPIC`** (Settings → Secrets and variables → Actions); bez niego krok powiadomień niczego nie wysyła. Nazwa kanału działa jak hasło — nie umieszczaj jej w kodzie.
+Przy każdym odświeżeniu workflow porównuje artykuły ze źródeł z `PUSH_SOURCES` (w `newsy/sources.js`) z poprzednim `feeds.json` i każdy nowy wysyła przez [ntfy.sh](https://ntfy.sh) — tytuł artykułu i zajawkę z opisu RSS (do ok. 300 znaków, pełne zdania) (aplikacja ntfy na iOS; przy więcej niż 6 naraz — jedno zbiorcze powiadomienie). Kanał ntfy jest w sekrecie repozytorium **`NTFY_TOPIC`** (Settings → Secrets and variables → Actions); bez niego krok powiadomień niczego nie wysyła. Nazwa kanału działa jak hasło — nie umieszczaj jej w kodzie.
