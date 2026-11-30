@@ -11,7 +11,7 @@ const items = JSON.parse(readFileSync(file, "utf8")).sort((a, b) => (a.t || 0) -
 if (!items.length) { console.log("Brak nowych artykułów."); process.exit(0); }
 
 const APP = "https://kowalewskiwitek-code.github.io/Guitar-TUNER/newsy/";
-const MAX = 6; // więcej naraz → jedno zbiorcze powiadomienie zamiast serii
+const MAX = 8; // więcej naraz → jedno zbiorcze powiadomienie zamiast serii
 const messages = items.length <= MAX
   ? items.map(i => ({ title: i.source, message: i.title, click: /^https?:/.test(i.link) ? i.link : APP, tags: ["newspaper"] }))
   : [{ title: `Prasówka: ${items.length} nowych artykułów`, message: items.map(i => `• ${i.source}: ${i.title}`).join("\n").slice(0, 3500), click: APP, tags: ["newspaper"] }];
