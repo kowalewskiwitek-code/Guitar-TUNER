@@ -1,7 +1,7 @@
 # BBD Chorus – wtyczka dla GarageBand na iPad/iPhone
 
-Chorus w stylu klasycznych analogowych chorusów na układach BBD z lat 80. (np. kompaktowe
-kostki typu CS-1): jedna linia opóźniająca modulowana trójkątnym LFO, ciemniejszy tor efektu
+Chorus w stylu klasycznych analogowych chorusów na układach BBD z lat 80. (np. Boss
+CE-2): jedna linia opóźniająca modulowana trójkątnym LFO, ciemniejszy tor efektu
 jak przy BBD, lekkie nasycenie, miks 50/50 z czystym sygnałem. Działa jako **Audio Unit (AUv3)**,
 więc GarageBand widzi go jak każdą inną wtyczkę.
 
@@ -16,7 +16,7 @@ To niezależna implementacja brzmienia – nie kopiuje kodu ani układu żadnego
 | **MIX** | 50% = klasyczny chorus, 100% = sam efekt (vibrato) |
 | **MODE** | Standard albo Bright (podbite wysokie tony) |
 
-Brzmienie zbliżone do kostki CS-1: RATE ok. 30–40%, DEPTH ok. 60%, MIX 50%.
+Brzmienie zbliżone do CE-2: RATE ok. 30–40%, DEPTH ok. 60%, MIX 50%.
 W menu „Presety” na wtyczce jest 6 gotowych ustawień. Dwuklik na pokrętle przywraca wartość domyślną.
 
 ## Instalacja na iPadzie/iPhonie (bez Maca)
