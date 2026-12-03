@@ -1,6 +1,0 @@
-build/
-Payload/
-*.xcodeproj/
-*.ipa
-Tests/wav/
-Tests/dsp_test
