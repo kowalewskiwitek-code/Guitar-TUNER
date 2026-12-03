@@ -11,7 +11,7 @@ public final class AudioUnitViewController: AUViewController, AUAudioUnitFactory
 
     public override func viewDidLoad() {
         super.viewDidLoad()
-        preferredContentSize = CGSize(width: 420, height: 320)
+        preferredContentSize = CGSize(width: 440, height: 420)
 
         let host = UIHostingController(rootView: PedalView(model: model))
         host.view.backgroundColor = .clear
@@ -38,10 +38,12 @@ public final class AudioUnitViewController: AUViewController, AUAudioUnitFactory
 
 /// Łączy pokrętła z parametrami Audio Unit (w obie strony – także automatyka i presety hosta).
 final class PedalModel: ObservableObject {
-    @Published var rate: Double = 35
-    @Published var depth: Double = 60
-    @Published var mix: Double = 50
-    @Published var bright = false
+    typealias Param = BBDChorusAudioUnit.Param
+
+    @Published private(set) var values: [Param: Double] = Dictionary(
+        uniqueKeysWithValues: Param.allCases.map { p in
+            (p, Double(chorus_default_param(p.dspIndex)) * (p.isSwitch ? 1 : 100))
+        })
     @Published var presetName = ""
 
     private weak var tree: AUParameterTree?
@@ -66,26 +68,29 @@ final class PedalModel: ObservableObject {
         if let token = token { tree?.removeParameterObserver(token) }
     }
 
-    private func value(_ p: BBDChorusAudioUnit.Param) -> Double {
-        Double(tree?.parameter(withAddress: p.rawValue)?.value ?? 0)
-    }
-
     private func refreshAll() {
-        rate = value(.rate)
-        depth = value(.depth)
-        mix = value(.mix)
-        bright = value(.mode) >= 0.5
+        guard let tree = tree else { return }
+        var next = values
+        for p in Param.allCases {
+            if let v = tree.parameter(withAddress: p.rawValue)?.value { next[p] = Double(v) }
+        }
+        values = next
     }
 
-    func set(_ p: BBDChorusAudioUnit.Param, _ v: Double) {
-        guard let param = tree?.parameter(withAddress: p.rawValue) else { return }
-        param.setValue(AUValue(v), originator: token)
-        switch p {
-        case .rate: rate = v
-        case .depth: depth = v
-        case .mix: mix = v
-        case .mode: bright = v >= 0.5
-        }
+    func value(_ p: Param) -> Double { values[p] ?? 0 }
+    func isOn(_ p: Param) -> Bool { value(p) >= 0.5 }
+
+    func set(_ p: Param, _ v: Double) {
+        values[p] = v
+        tree?.parameter(withAddress: p.rawValue)?.setValue(AUValue(v), originator: token)
+    }
+
+    func binding(_ p: Param) -> Binding<Double> {
+        Binding(get: { self.value(p) }, set: { self.set(p, $0) })
+    }
+
+    func toggleBinding(_ p: Param) -> Binding<Bool> {
+        Binding(get: { self.isOn(p) }, set: { self.set(p, $0 ? 1 : 0) })
     }
 
     var presets: [AUAudioUnitPreset] { unit?.factoryPresets ?? [] }
@@ -99,52 +104,88 @@ final class PedalModel: ObservableObject {
 struct PedalView: View {
     @ObservedObject var model: PedalModel
 
+    private var vibrato: Bool { model.isOn(.mode) }
+
     var body: some View {
-        VStack(spacing: 14) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("BBD CHORUS").font(.system(size: 20, weight: .heavy, design: .rounded))
-                    Text("analogowy chorus z lat 80.").font(.caption).opacity(0.75)
-                }
-                Spacer()
-                Menu {
-                    ForEach(model.presets, id: \.number) { preset in
-                        Button(preset.name) { model.apply(preset) }
+        ScrollView {
+            VStack(spacing: 14) {
+                header
+
+                // Sekcja preampu.
+                HStack(alignment: .center, spacing: 16) {
+                    Knob(title: "LEVEL", value: model.binding(.level), defaultValue: 80)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("INPUT").font(.caption.weight(.bold)).opacity(0.8)
+                        Picker("Input", selection: model.toggleBinding(.input)) {
+                            Text("Normal").tag(false)
+                            Text("High").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        Text("OUTPUT").font(.caption.weight(.bold)).opacity(0.8)
+                        Picker("Output", selection: model.toggleBinding(.output)) {
+                            Text("Mono").tag(false)
+                            Text("Stereo").tag(true)
+                        }
+                        .pickerStyle(.segmented)
                     }
-                } label: {
-                    Label(model.presetName.isEmpty ? "Presety" : model.presetName, systemImage: "slider.horizontal.3")
-                        .font(.footnote.weight(.semibold))
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(Capsule().fill(Color.white.opacity(0.18)))
+                    .frame(maxWidth: 220)
                 }
-            }
 
-            HStack(spacing: 18) {
-                Knob(title: "RATE", value: Binding(get: { model.rate }, set: { model.set(.rate, $0) }), defaultValue: 35)
-                Knob(title: "DEPTH", value: Binding(get: { model.depth }, set: { model.set(.depth, $0) }), defaultValue: 60)
-                Knob(title: "MIX", value: Binding(get: { model.mix }, set: { model.set(.mix, $0) }), defaultValue: 50)
-            }
-
-            HStack(spacing: 10) {
-                Text("MODE").font(.caption.weight(.bold)).opacity(0.8)
-                Picker("Mode", selection: Binding(get: { model.bright }, set: { model.set(.mode, $0 ? 1 : 0) })) {
-                    Text("Standard").tag(false)
-                    Text("Bright").tag(true)
+                // Przełącznik trybu – w oryginale footswitch.
+                Picker("Mode", selection: model.toggleBinding(.mode)) {
+                    Text("CHORUS").tag(false)
+                    Text("VIBRATO").tag(true)
                 }
                 .pickerStyle(.segmented)
-                .frame(maxWidth: 220)
+
+                HStack(alignment: .top, spacing: 18) {
+                    Knob(title: "INTENSITY", value: model.binding(.intensity), defaultValue: 40)
+                        .opacity(vibrato ? 0.35 : 1)
+                    Rectangle().fill(Color.white.opacity(0.25)).frame(width: 1, height: 110)
+                    Knob(title: "VIB RATE", value: model.binding(.vibRate), defaultValue: 40)
+                        .opacity(vibrato ? 1 : 0.35)
+                    Knob(title: "VIB DEPTH", value: model.binding(.vibDepth), defaultValue: 50)
+                        .opacity(vibrato ? 1 : 0.35)
+                }
+
+                Text(model.isOn(.output)
+                     ? "Stereo: lewy kanał czysty, prawy z efektem (na ścieżce stereo)."
+                     : "Mono: sygnał czysty i efekt zmiksowane.")
+                    .font(.caption2).opacity(0.75)
+                    .multilineTextAlignment(.center)
             }
+            .padding(18)
         }
         .foregroundColor(.white)
-        .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             RoundedRectangle(cornerRadius: 18)
-                .fill(LinearGradient(colors: [Color(red: 0.16, green: 0.45, blue: 0.78),
-                                              Color(red: 0.08, green: 0.27, blue: 0.55)],
+                .fill(LinearGradient(colors: [Color(red: 0.20, green: 0.22, blue: 0.25),
+                                              Color(red: 0.09, green: 0.10, blue: 0.12)],
                                      startPoint: .top, endPoint: .bottom))
         )
         .padding(8)
+    }
+
+    private var header: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("VINTAGE ENSEMBLE").font(.system(size: 19, weight: .heavy, design: .rounded))
+                Text("chorus i vibrato w stylu CE-1").font(.caption).opacity(0.75)
+            }
+            Spacer()
+            Menu {
+                ForEach(model.presets, id: \.number) { preset in
+                    Button(preset.name) { model.apply(preset) }
+                }
+            } label: {
+                Label(model.presetName.isEmpty ? "Presety" : model.presetName, systemImage: "slider.horizontal.3")
+                    .font(.footnote.weight(.semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(Capsule().fill(Color.white.opacity(0.18)))
+            }
+        }
     }
 }
 
@@ -166,20 +207,20 @@ struct Knob: View {
                     .rotationEffect(.degrees(135))
                 Circle()
                     .trim(from: 0, to: 0.75 * value / 100)
-                    .stroke(Color.white, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .stroke(Color(red: 0.55, green: 0.80, blue: 1.0), style: StrokeStyle(lineWidth: 4, lineCap: .round))
                     .rotationEffect(.degrees(135))
                 Circle()
-                    .fill(RadialGradient(colors: [Color(white: 0.32), Color(white: 0.08)],
+                    .fill(RadialGradient(colors: [Color(white: 0.40), Color(white: 0.10)],
                                          center: .topLeading, startRadius: 2, endRadius: 60))
                     .padding(9)
                     .shadow(radius: 3, y: 2)
                 Capsule()
                     .fill(Color.white)
-                    .frame(width: 4, height: 18)
-                    .offset(y: -22)
+                    .frame(width: 4, height: 16)
+                    .offset(y: -20)
                     .rotationEffect(angle)
             }
-            .frame(width: 84, height: 84)
+            .frame(width: 76, height: 76)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -198,8 +239,9 @@ struct Knob: View {
                 value = min(100, max(0, value + (dir == .increment ? 5 : -5)))
             }
 
-            Text(title).font(.caption.weight(.bold))
+            Text(title).font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
             Text("\(Int(value))%").font(.caption2.monospacedDigit()).opacity(0.8)
         }
+        .frame(minWidth: 76)
     }
 }

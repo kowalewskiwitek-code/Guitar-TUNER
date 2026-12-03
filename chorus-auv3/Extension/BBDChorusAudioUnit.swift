@@ -1,14 +1,26 @@
 import AVFoundation
 import AudioToolbox
 
-/// Audio Unit (AUv3) chorusa. Dźwięk liczy silnik w C (ChorusDSP.c); ta klasa
-/// wystawia parametry dla GarageBand, presety i blok renderowania.
+/// Audio Unit (AUv3) chorusa/vibrato w stylu Boss CE-1. Dźwięk liczy silnik w C (ChorusDSP.c);
+/// ta klasa wystawia parametry dla GarageBand, presety i blok renderowania.
 public final class BBDChorusAudioUnit: AUAudioUnit {
 
     enum Param: AUParameterAddress, CaseIterable {
-        case rate = 0, depth = 1, mix = 2, mode = 3
+        case level = 0, input = 1, mode = 2, intensity = 3, vibRate = 4, vibDepth = 5, output = 6
 
         var dspIndex: Int32 { Int32(rawValue) }
+
+        /// Przełączniki (0/1); pozostałe parametry to pokrętła 0–100%.
+        var isSwitch: Bool { self == .input || self == .mode || self == .output }
+
+        var switchNames: [String] {
+            switch self {
+            case .input: return ["Normal", "High"]
+            case .mode: return ["Chorus", "Vibrato"]
+            case .output: return ["Mono", "Stereo"]
+            default: return []
+            }
+        }
     }
 
     private let dsp: OpaquePointer
@@ -29,13 +41,15 @@ public final class BBDChorusAudioUnit: AUAudioUnit {
     private let inPointers = UnsafeMutablePointer<UnsafePointer<Float>?>.allocate(capacity: 2)
     private let outPointers = UnsafeMutablePointer<UnsafeMutablePointer<Float>?>.allocate(capacity: 2)
 
-    private static let presetValues: [(name: String, rate: AUValue, depth: AUValue, mix: AUValue, mode: AUValue)] = [
-        ("Klasyczny chorus", 35, 60, 50, 0),
-        ("Wolny i szeroki", 12, 100, 50, 0),
-        ("Jasny (Bright)", 30, 55, 50, 1),
-        ("Delikatny dubler", 20, 25, 40, 0),
-        ("Szybkie falowanie", 80, 70, 50, 0),
-        ("Prawie vibrato", 65, 60, 90, 0),
+    /// Wartości jak na panelu: [LEVEL %, INPUT, MODE, INTENSITY %, VIB RATE %, VIB DEPTH %, OUTPUT].
+    private static let presetValues: [(name: String, values: [AUValue])] = [
+        ("Klasyczny chorus", [80, 0, 0, 40, 40, 50, 0]),
+        ("Wolny, delikatny", [80, 0, 0, 10, 40, 50, 0]),
+        ("Szybki chorus", [80, 0, 0, 85, 40, 50, 0]),
+        ("Ciepły preamp (High)", [72, 1, 0, 35, 40, 50, 0]),
+        ("Stereo: czysty L / efekt P", [80, 0, 0, 40, 40, 50, 1]),
+        ("Vibrato łagodne", [80, 0, 1, 40, 25, 35, 0]),
+        ("Vibrato głębokie", [80, 0, 1, 40, 55, 85, 0]),
     ]
 
     private lazy var _factoryPresets: [AUAudioUnitPreset] = Self.presetValues.enumerated().map { index, preset in
@@ -76,7 +90,7 @@ public final class BBDChorusAudioUnit: AUAudioUnit {
     // MARK: Parametry
 
     private func makeParameterTree() -> AUParameterTree {
-        func percent(_ id: String, _ name: String, _ param: Param) -> AUParameter {
+        func knob(_ id: String, _ name: String, _ param: Param) -> AUParameter {
             let p = AUParameterTree.createParameter(
                 withIdentifier: id, name: name, address: param.rawValue,
                 min: 0, max: 100, unit: .percent, unitName: nil,
@@ -85,18 +99,24 @@ public final class BBDChorusAudioUnit: AUAudioUnit {
             p.value = chorus_default_param(param.dspIndex) * 100
             return p
         }
-        let mode = AUParameterTree.createParameter(
-            withIdentifier: "mode", name: "Mode", address: Param.mode.rawValue,
-            min: 0, max: 1, unit: .indexed, unitName: nil,
-            flags: [.flag_IsReadable, .flag_IsWritable],
-            valueStrings: ["Standard", "Bright"], dependentParameters: nil)
-        mode.value = chorus_default_param(Param.mode.dspIndex)
+        func toggle(_ id: String, _ name: String, _ param: Param) -> AUParameter {
+            let p = AUParameterTree.createParameter(
+                withIdentifier: id, name: name, address: param.rawValue,
+                min: 0, max: 1, unit: .indexed, unitName: nil,
+                flags: [.flag_IsReadable, .flag_IsWritable],
+                valueStrings: param.switchNames, dependentParameters: nil)
+            p.value = chorus_default_param(param.dspIndex)
+            return p
+        }
 
         let tree = AUParameterTree.createTree(withChildren: [
-            percent("rate", "Rate", .rate),
-            percent("depth", "Depth", .depth),
-            percent("mix", "Mix", .mix),
-            mode,
+            knob("level", "Level", .level),
+            toggle("input", "Input", .input),
+            toggle("mode", "Mode", .mode),
+            knob("intensity", "Chorus Intensity", .intensity),
+            knob("vibRate", "Vibrato Rate", .vibRate),
+            knob("vibDepth", "Vibrato Depth", .vibDepth),
+            toggle("output", "Output", .output),
         ])
 
         let dsp = self.dsp
@@ -108,18 +128,22 @@ public final class BBDChorusAudioUnit: AUAudioUnit {
         }
         tree.implementorStringFromValueCallback = { param, valuePtr in
             let value = valuePtr?.pointee ?? param.value
-            if param.address == Param.mode.rawValue { return value >= 0.5 ? "Bright" : "Standard" }
+            if let p = Param(rawValue: param.address), p.isSwitch {
+                return p.switchNames[value >= 0.5 ? 1 : 0]
+            }
             return String(format: "%.0f%%", value)
         }
         return tree
     }
 
     static func normalized(_ address: AUParameterAddress, _ value: AUValue) -> Float {
-        address == Param.mode.rawValue ? (value >= 0.5 ? 1 : 0) : value / 100
+        guard let p = Param(rawValue: address) else { return value }
+        return p.isSwitch ? (value >= 0.5 ? 1 : 0) : value / 100
     }
 
     static func denormalized(_ address: AUParameterAddress, _ value: Float) -> AUValue {
-        address == Param.mode.rawValue ? value : value * 100
+        guard let p = Param(rawValue: address) else { return value }
+        return p.isSwitch ? value : value * 100
     }
 
     public override var parameterTree: AUParameterTree? {
@@ -147,11 +171,8 @@ public final class BBDChorusAudioUnit: AUAudioUnit {
             guard let preset = newValue else { _currentPreset = nil; return }
             if preset.number >= 0 {
                 guard preset.number < Self.presetValues.count else { return }
-                let v = Self.presetValues[preset.number]
-                setParameter(.rate, v.rate)
-                setParameter(.depth, v.depth)
-                setParameter(.mix, v.mix)
-                setParameter(.mode, v.mode)
+                let values = Self.presetValues[preset.number].values
+                for (param, value) in zip(Param.allCases, values) { setParameter(param, value) }
                 _currentPreset = preset
             } else if let state = try? presetState(for: preset) {
                 fullStateForDocument = state

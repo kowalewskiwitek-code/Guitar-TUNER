@@ -1,8 +1,8 @@
-# BBD Chorus (wtyczka AUv3 dla GarageBand na iPad/iPhone): testuje silnik dźwięku,
+# Vintage Ensemble – chorus/vibrato w stylu Boss CE-1 (wtyczka AUv3 dla GarageBand na iPhone/iPad): testuje silnik dźwięku,
 # buduje niepodpisany plik IPA i wystawia go pod stałym linkiem (wydanie „chorus-ios”):
 # https://github.com/kowalewskiwitek-code/Guitar-TUNER/releases/download/chorus-ios/BBDChorus.ipa
 # Plik IPA trzeba podpisać własnym Apple ID przy instalacji (np. Sideloadly) – patrz chorus-auv3/README.md.
-name: BBD Chorus – iOS (AUv3)
+name: Vintage Ensemble – iOS (AUv3)
 
 on:
   push:
@@ -30,7 +30,7 @@ jobs:
           ./dsp_test wav
       - uses: actions/upload-artifact@v4
         with:
-          name: BBDChorus-probki-wav
+          name: VintageEnsemble-probki-wav
           path: chorus-auv3/Tests/wav/*.wav
 
   ios:
@@ -63,7 +63,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view chorus-ios >/dev/null 2>&1 || gh release create chorus-ios --prerelease --target "$GITHUB_SHA" \
-            --title "BBD Chorus – wtyczka AUv3 dla GarageBand (iPad/iPhone)" \
+            --title "Vintage Ensemble – chorus w stylu CE-1 dla GarageBand (iPhone/iPad)" \
             --notes "Niepodpisany plik IPA. Zainstaluj go przez Sideloadly (albo AltStore) z własnym Apple ID – instrukcja w chorus-auv3/README.md."
           gh release upload chorus-ios BBDChorus.ipa --clobber
           echo "Zbudowano z $GITHUB_REF_NAME @ ${GITHUB_SHA::7}"
