@@ -86,6 +86,10 @@ h3 { font-size: 16px; margin: 0 0 4px; }
 .ctrl.side { width: 44px; height: 44px; font-size: 22px; color: var(--dim); }
 .ctrl.share { width: 44px; height: 44px; font-size: 22px; color: var(--accent); background: #1ed7601a; border: 1px solid #1ed76040; }
 .ctrl:disabled { opacity: .3; }
+.pl-vol { display: flex; align-items: center; gap: 10px; max-width: 360px; margin: 4px auto 0; color: var(--dim); font-size: 20px; }
+.pl-vol input[type=range] { flex: 1; padding: 0; border: 0; background: none; accent-color: var(--accent); height: 28px; }
+.pl-vol .note { flex: 1; font-size: 12.5px; line-height: 1.3; text-align: center; }
+body.has-vol { padding-bottom: calc(240px + env(safe-area-inset-bottom)); }
 #embedBox iframe { width: 100%; height: 80px; border: 0; border-radius: 12px; margin-top: 8px; display: block; }
 
 nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: #0d0f0d; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 6; }
@@ -192,6 +196,17 @@ code, .code { background: var(--card2); border: 1px solid var(--line); border-ra
     </div>
 
     <div class="card">
+      <h3>Korektor (EQ)</h3>
+      <p class="muted" style="margin-top:0">Strona nie ma dostępu do dźwięku Spotify (gra go aplikacja Spotify, a iPhone nie pozwala żadnej aplikacji przerabiać dźwięku innej), więc korektor ustawiasz w samym Spotify — działa wtedy też przy graniu z tej strony przez Spotify Connect:</p>
+      <ol class="steps">
+        <li>Aplikacja Spotify → Twój profil (kółko w lewym górnym rogu) → <b>Ustawienia i prywatność</b> → <b>Odtwarzanie</b> → <b>Korektor</b>.</li>
+        <li>Włącz go i wybierz gotowy profil (np. <i>Jazz</i>, <i>Akustyczny</i>, <i>Fortepian</i>) albo przeciągnij suwaki.</li>
+        <li>Masz słuchawki Apple/Beats? Dodatkowo: <b>Ustawienia iPhone’a → Dostępność → Audio i obraz → Dostosowanie słuchawek</b>.</li>
+      </ol>
+      <p class="muted" style="margin:0">Korektor działa na granie w aplikacji Spotify. Mały odtwarzacz na stronie (bez Premium) go nie używa.</p>
+    </div>
+
+    <div class="card">
       <h3>Format list</h3>
       <p class="muted" style="margin-top:0">„Załaduj listę” przyjmuje <b>zwykły tekst</b> — jeden utwór w linii, <code>Wykonawca – Tytuł</code> (numery, myślniki i uwagi w nawiasach kwadratowych są OK; pierwsza linia z <code>#</code> to nazwa listy) — albo <b>plik JSON</b> w formacie <code>muzyka-lista/1</code>:</p>
 <pre class="code" style="display:block;white-space:pre-wrap;padding:8px">{ "format": "muzyka-lista/1",
@@ -223,6 +238,12 @@ code, .code { background: var(--card2); border: 1px solid var(--line); border-ra
       <button class="ctrl main" id="plToggle" aria-label="Odtwarzaj/pauza" title="Odtwarzaj/pauza"><i data-ic="play"></i></button>
       <button class="ctrl" id="plNext" aria-label="Następny" title="Następny"><i data-ic="next"></i></button>
       <button class="ctrl side" id="plList" aria-label="Pokaż listę" title="Pokaż listę"><i data-ic="list"></i></button>
+    </div>
+    <div class="pl-vol" id="plVol" hidden>
+      <i data-ic="volLow"></i>
+      <input type="range" id="volRange" min="0" max="100" step="1" aria-label="Głośność">
+      <span class="note" id="volNote" hidden></span>
+      <i data-ic="volHigh"></i>
     </div>
     <div id="embedBox"></div>
   </div>
@@ -318,6 +339,8 @@ const IC = {
   list: ['s', '<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6"/><circle cx="4" cy="12" r=".6"/><circle cx="4" cy="18" r=".6"/>'],
   search: ['s', '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'],
   gear: ['s', '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>'],
+  volLow: ['s', '<path d="M4 9.5h3l4.5-4v13L7 14.5H4z"/><path d="M15 9.5a3.5 3.5 0 0 1 0 5"/>'],
+  volHigh: ['s', '<path d="M4 9.5h3l4.5-4v13L7 14.5H4z"/><path d="M15 9.5a3.5 3.5 0 0 1 0 5"/><path d="M18 6.5a8 8 0 0 1 0 11"/>'],
   shuffle: ['s', '<path d="M16 4h4v4M4 19 20 4M20 16v4h-4M14.5 14.5 20 20M4 5l5 5"/>']
 };
 function svg(name) {
@@ -710,16 +733,49 @@ async function connectPlay() {
     throw e;
   }
   queue.playing = true; queue.base = queue.pos; queue.dev = dev.name;
+  setVolInfo(dev);
   updatePlayer();
   setTimeout(pollNow, 1500);
 }
+
+/* ---------------- Głośność (tylko Spotify Connect) ---------------- */
+// Spotify pozwala zmieniać głośność komputera, głośnika czy telewizora; na iPhonie/iPadzie zwykle nie (supports_volume = false).
+let vol = { supported: false, value: null, name: '', dragging: 0 };
+function setVolInfo(dev) {
+  vol.supported = dev.supports_volume !== false && dev.volume_percent != null;
+  vol.name = dev.name || '';
+  if (Date.now() - vol.dragging > 2500 && dev.volume_percent != null) vol.value = dev.volume_percent;
+  renderVol();
+}
+function renderVol() {
+  const on = queue.mode === 'connect';
+  $('#plVol').hidden = !on;
+  document.body.classList.toggle('has-vol', on);
+  if (!on) return;
+  $('#volRange').hidden = !vol.supported;
+  $('#volNote').hidden = vol.supported;
+  if (vol.supported) { if (Date.now() - vol.dragging > 2500) $('#volRange').value = vol.value ?? 50; }
+  else $('#volNote').textContent = `Głośność na „${vol.name || 'tym urządzeniu'}” zmieniasz przyciskami telefonu.`;
+  document.querySelectorAll('#plVol [data-ic]').forEach(el => el.style.visibility = vol.supported ? '' : 'hidden');
+}
+let volT;
+$('#volRange').oninput = e => {
+  vol.dragging = Date.now(); vol.value = +e.target.value;
+  clearTimeout(volT);
+  volT = setTimeout(async () => {
+    try { await api('/me/player/volume?' + new URLSearchParams({ volume_percent: String(vol.value), device_id: deviceId }), { method: 'PUT' }); }
+    catch (err) { toast('Nie udało się zmienić głośności: ' + err.message); }
+  }, 200);
+};
+$('#volRange').onchange = e => { vol.dragging = Date.now(); };
 
 let pollT;
 async function pollNow() {
   clearTimeout(pollT);
   if (queue.mode !== 'connect' || document.hidden) return;
   try {
-    const st = await api('/me/player/currently-playing');
+    const st = await api('/me/player');
+    if (st && st.device) setVolInfo(st.device);
     if (st && st.item) {
       queue.playing = st.is_playing;
       const k = queue.items.findIndex((x, i) => i >= (queue.base || 0) && x.uri === st.item.uri);
@@ -804,6 +860,7 @@ function updatePlayer() {
   $('#plList').style.visibility = src ? '' : 'hidden';
   $('#embedBox').hidden = queue.mode !== 'embed';
   document.body.classList.toggle('has-embed', queue.mode === 'embed');
+  renderVol();
 }
 async function step(d) {
   const n = queue.pos + d;
