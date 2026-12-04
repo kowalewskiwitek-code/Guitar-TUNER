@@ -339,6 +339,24 @@ code, .code { background: var(--card2); border: 1px solid var(--line); border-ra
   </div>
 </div>
 
+<!-- arkusz: obudź aplikację Spotify -->
+<div class="sheet-bg" id="sheetWake" hidden>
+  <div class="sheet">
+    <h2>Otwórz aplikację Spotify</h2>
+    <p class="muted" style="margin-top:0">Żeby grały <b>całe utwory</b> (a nie 30-sekundowe podglądy), w tle i z przyciskami na zablokowanym ekranie, muzykę musi grać aplikacja Spotify — a teraz jest uśpiona.</p>
+    <ol class="steps">
+      <li>Stuknij <b>Otwórz Spotify</b> (iPhone może zapytać „Otworzyć w Spotify?” — potwierdź).</li>
+      <li>Wróć tutaj: <b>◀ Safari</b> w lewym górnym rogu ekranu albo przesunięcie palcem po dolnej krawędzi.</li>
+      <li>Muzyka sama zacznie grać w Spotify.</li>
+    </ol>
+    <div style="display:grid;gap:8px;margin-top:12px">
+      <button class="btn primary big" id="wakeOpen">Otwórz Spotify</button>
+      <button class="btn big" id="wakeRetry">Spotify już otwarty — ponów</button>
+      <button class="btn big" id="wakePreview" style="color:var(--dim)">Graj tylko podgląd na tej stronie</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast" hidden></div>
 
 <script>
@@ -745,18 +763,44 @@ async function startQueue() {
   if (mode !== 'embed') {
     try { await connectPlay(); queue.mode = 'connect'; showPlayer(); return; }
     catch (e) {
+      // aplikacja Spotify uśpiona / niewidoczna → zamiast po cichu grać 30-sekundowe podglądy, pomóż ją obudzić
+      if (e.wake && !(mode === 'auto' && sessionStorage.getItem('mz.previewOk'))) { askWake(); return; }
       if (mode === 'connect') { toast(e.message, 6000); return; }
-      if (e.message) toast(e.message + ' → gram w małym odtwarzaczu na stronie. Żeby grało w tle i na zablokowanym ekranie, otwórz aplikację Spotify i stuknij utwór jeszcze raz.', 7000);
+      if (e.message) toast(e.message + ' → odtwarzacz na stronie (bez zalogowania w nim grają tylko 30-sekundowe podglądy).', 6000);
     }
   }
   queue.mode = 'embed'; embedShow(); showPlayer();
 }
 
+/* Budzenie aplikacji Spotify: otwieramy ją, a po powrocie do tej strony ponawiamy odtwarzanie (kilka prób). */
+let wakePending = false;
+function askWake() { closeSheets(); $('#sheetWake').hidden = false; }
+async function retryConnect(tries = 6) {
+  for (let k = 0; k < tries; k++) {
+    try {
+      await connectPlay(); queue.mode = 'connect';
+      if ($('#embedBox').innerHTML) { try { spCtl && spCtl.pause(); } catch {} }
+      showPlayer(); closeSheets(); wakePending = false;
+      toast('Gra w aplikacji Spotify ✓ — działa też w tle i na zablokowanym ekranie.', 4000);
+      if (cur && cur.id === queue.src) renderList();
+      return true;
+    } catch (e) { if (!e.wake) { toast(e.message, 6000); wakePending = false; return false; } }
+    await sleep(1500);
+  }
+  return false;
+}
+$('#wakeOpen').onclick = () => { wakePending = true; location.href = 'spotify:'; };
+$('#wakeRetry').onclick = async () => { $('#wakeRetry').disabled = true; $('#wakeRetry').textContent = 'Szukam Spotify…'; const ok = await retryConnect(4); $('#wakeRetry').disabled = false; $('#wakeRetry').textContent = 'Spotify już otwarty — ponów'; if (!ok) toast('Nadal nie widzę Spotify. Otwórz aplikację Spotify, włącz w niej na chwilę dowolny utwór i wróć tutaj.', 6000); };
+$('#wakePreview').onclick = () => { sessionStorage.setItem('mz.previewOk', '1'); closeSheets(); queue.mode = 'embed'; embedShow(); showPlayer(); };
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && wakePending) { toast('Łączę się z aplikacją Spotify…', 3000); setTimeout(() => retryConnect(8), 600); }
+});
+
 let deviceId = LS.get('device', null);
 async function pickDevice() {
   const d = await api('/me/player/devices');
   const ds = ((d && d.devices) || []).filter(x => !x.is_restricted);
-  if (!ds.length) throw new Error('Nie widzę aplikacji Spotify — otwórz ją na telefonie/komputerze i puść coś na chwilę');
+  if (!ds.length) throw Object.assign(new Error('Nie widzę aplikacji Spotify — otwórz ją na telefonie/komputerze i puść coś na chwilę'), { wake: true });
   const dev = ds.find(x => x.is_active) || ds.find(x => x.id === deviceId) || ds.find(x => x.type === 'Smartphone') || ds[0];
   deviceId = dev.id; LS.set('device', deviceId);
   return dev;
@@ -769,7 +813,7 @@ async function connectPlay() {
     await api('/me/player/play?device_id=' + encodeURIComponent(dev.id), { method: 'PUT', body: JSON.stringify({ uris }) });
   } catch (e) {
     if (e.status === 403) throw new Error('Spotify nie pozwolił sterować odtwarzaniem (potrzebne Premium)');
-    if (e.status === 404) throw new Error('Urządzenie Spotify zasnęło — otwórz aplikację Spotify i spróbuj ponownie');
+    if (e.status === 404) { LS.del('device'); deviceId = null; throw Object.assign(new Error('Urządzenie Spotify zasnęło — otwórz aplikację Spotify i spróbuj ponownie'), { wake: true }); }
     throw e;
   }
   queue.playing = true; queue.base = queue.pos; queue.dev = dev.name;
@@ -927,7 +971,7 @@ async function step(d) {
   if (queue.mode === 'connect') {
     // zamiast „następny” w Spotify: włączamy wprost nasz utwór na urządzeniu — działa też, gdy aplikacja Spotify zasnęła w tle
     updatePlayer();
-    try { await connectPlay(); } catch (e) { toast(e.message, 5000); }
+    try { await connectPlay(); } catch (e) { if (e.wake) askWake(); else toast(e.message, 5000); }
     if (cur && cur.id === queue.src) renderList();
     return;
   }
@@ -957,7 +1001,10 @@ $('#plToggle').onclick = async () => {
   try {
     await api('/me/player/' + (queue.playing ? 'pause' : 'play') + '?device_id=' + encodeURIComponent(deviceId), { method: 'PUT' });
     queue.playing = !queue.playing; updatePlayer();
-  } catch (e) { toast(e.message); }
+  } catch (e) {
+    if (e.status === 404 && !queue.playing) { try { await connectPlay(); } catch (e2) { if (e2.wake) askWake(); else toast(e2.message); } }
+    else toast(e.message);
+  }
 };
 
 /* ---------------- Zapis jako playlista w Spotify ---------------- */
