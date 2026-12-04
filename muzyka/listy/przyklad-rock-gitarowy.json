@@ -1,0 +1,17 @@
+{
+  "format": "muzyka-lista/1",
+  "id": "przyklad-rock-gitarowy",
+  "nazwa": "Przykład — rock gitarowy",
+  "opis": "Lista przykładowa, pokazuje format. Kolejność = kolejność odtwarzania.",
+  "utworzono": "2026-12-04",
+  "utwory": [
+    { "artysta": "Pink Floyd", "tytul": "Comfortably Numb", "album": "The Wall", "rok": 1979, "uwagi": "solówka Gilmoura" },
+    { "artysta": "Dire Straits", "tytul": "Sultans of Swing", "rok": 1978 },
+    { "artysta": "Led Zeppelin", "tytul": "Since I've Been Loving You", "rok": 1970 },
+    { "artysta": "Gary Moore", "tytul": "Still Got the Blues", "rok": 1990 },
+    { "artysta": "Eric Clapton", "tytul": "Layla", "uwagi": "wersja Unplugged lub studyjna" },
+    { "artysta": "Stevie Ray Vaughan", "tytul": "Pride and Joy" },
+    { "artysta": "John Mayer", "tytul": "Gravity" },
+    { "artysta": "Porcupine Tree", "tytul": "Trains" }
+  ]
+}
